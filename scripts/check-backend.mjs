@@ -1,5 +1,5 @@
 import '../server/environment.js';
-import { backendOrigin } from '../server/origins.js';
+import { DEFAULT_BACKEND_ORIGIN, backendOrigin } from '../server/origins.js';
 
 export async function checkBackend(origin, { timeout = 15000 } = {}) {
   for (const path of ['/api/health', '/api/content']) {
@@ -16,7 +16,7 @@ export async function checkBackend(origin, { timeout = 15000 } = {}) {
 
 if (process.env.VERCEL === '1' || process.argv.includes('--require')) {
   try {
-    await checkBackend(backendOrigin(process.env.YEARBOOK_API_URL));
+    await checkBackend(backendOrigin(process.env.YEARBOOK_API_URL ?? DEFAULT_BACKEND_ORIGIN));
     console.log('Backend terhubung: health dan 32 siswa tervalidasi.');
   } catch (error) {
     console.error(`Build dihentikan: ${error.message}`);

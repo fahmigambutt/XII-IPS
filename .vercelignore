@@ -2,9 +2,9 @@
 .agents/
 .wrangler/
 .vercel/
-node_modules/
-dist/
-data/
+/node_modules/
+/dist/
+/data/
 .env
 .env.*
 !.env.example

@@ -1,3 +1,5 @@
+export const DEFAULT_BACKEND_ORIGIN = 'https://xii-ips.fahmigambutt.workers.dev';
+
 export function parsePublicOrigins(value = '') {
   return new Set(value.split(',').map((item) => item.trim()).filter(Boolean).map((item) => {
     let url;
