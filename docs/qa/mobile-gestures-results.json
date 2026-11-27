@@ -1,0 +1,12 @@
+{
+  "checks": [
+    {
+      "name": "Touching the cover opens the book, and a real touch swipe advances one page",
+      "status": "pass"
+    },
+    {
+      "name": "Real two-finger pinch zooms the book and reset restores the view",
+      "status": "pass"
+    }
+  ]
+}

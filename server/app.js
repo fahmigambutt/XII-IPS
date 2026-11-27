@@ -8,6 +8,7 @@ import { join, resolve, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDatabase, checkPassword, changeAdminAccount } from './database.js';
 import { InputError, validateContent, validateMessage, validateBackup } from './validation.js';
+import { parsePublicOrigins } from './origins.js';
 
 const projectDir = fileURLToPath(new URL('../', import.meta.url));
 const twelveMB = 12 * 1024 * 1024;
@@ -21,7 +22,8 @@ function audioType(buffer) {
   return null;
 }
 
-export function createApp({ dataDir = process.env.DATA_DIR || join(projectDir, 'data'), production = process.env.NODE_ENV === 'production', secureCookies = process.env.SECURE_COOKIES === 'true', loginLimit = 5, messageLimit = 5, now = () => Date.now() } = {}) {
+export function createApp({ dataDir = process.env.DATA_DIR || join(projectDir, 'data'), production = process.env.NODE_ENV === 'production', secureCookies = process.env.SECURE_COOKIES !== 'false' && (production || process.env.SECURE_COOKIES === 'true'), publicOrigins = process.env.PUBLIC_ORIGINS || '', loginLimit = 5, messageLimit = 5, now = () => Date.now() } = {}) {
+  const allowedOrigins = parsePublicOrigins(publicOrigins);
   dataDir = resolve(dataDir);
   const uploadsDir = join(dataDir, 'uploads');
   mkdirSync(uploadsDir, { recursive: true, mode: 0o700 });
@@ -43,9 +45,14 @@ export function createApp({ dataDir = process.env.DATA_DIR || join(projectDir, '
     if (production) res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
     if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.headers.origin) {
-      let originHost;
-      try { originHost = new URL(req.headers.origin).host; } catch { return res.status(403).json({ error: 'Origin tidak valid.' }); }
-      if (originHost !== req.headers.host) return res.status(403).json({ error: 'Permintaan lintas origin ditolak.' });
+      let origin;
+      try {
+        const url = new URL(req.headers.origin);
+        if (!['http:', 'https:'].includes(url.protocol) || url.origin !== req.headers.origin) throw new Error('invalid');
+        origin = url;
+      } catch { return res.status(403).json({ error: 'Origin tidak valid.' }); }
+      const permitted = allowedOrigins.size ? allowedOrigins.has(origin.origin) : origin.host === req.headers.host;
+      if (!permitted) return res.status(403).json({ error: 'Permintaan lintas origin ditolak.' });
     }
     next();
   });
@@ -226,7 +233,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || join(projectDir, '
     res.json({ success: true, version: backup.content.version });
   });
 
-  app.use('/uploads', express.static(uploadsDir, { dotfiles: 'deny', immutable: true, maxAge: '1y', index: false, setHeaders(res) { res.setHeader('Content-Security-Policy', "default-src 'none'"); } }));
+  app.use('/uploads', express.static(uploadsDir, { dotfiles: 'deny', immutable: true, maxAge: '1y', index: false, setHeaders(res) { res.setHeader('Content-Security-Policy', "default-src 'none'"); } }), (req, res) => res.status(404).json({ error: 'Berkas tidak ditemukan.' }));
   app.use('/api', (req, res) => res.status(404).json({ error: 'Endpoint tidak ditemukan.' }));
   const dist = join(projectDir, 'dist');
   if (existsSync(join(dist, 'index.html'))) {

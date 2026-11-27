@@ -1,0 +1,43 @@
+{
+  "url": "https://kelasips.vercel.app",
+  "backend": "https://xii-ips.fahmigambutt.workers.dev",
+  "checks": [
+    {
+      "name": "Public Vercel cover loads online and the 3D book navigates",
+      "status": "pass"
+    },
+    {
+      "name": "Production admin login works through Vercel to Cloudflare with a secure cookie",
+      "status": "pass"
+    },
+    {
+      "name": "Production CMS save persists in D1 after a browser reload",
+      "status": "pass"
+    },
+    {
+      "name": "Uploaded photo is delivered through the public Vercel /uploads route",
+      "status": "pass"
+    },
+    {
+      "name": "Public letter is stored pending in D1, kept private, and the test letter is removed",
+      "status": "pass"
+    },
+    {
+      "name": "No browser JavaScript errors during the public production flow",
+      "status": "pass"
+    }
+  ],
+  "browserErrors": [],
+  "version": 3,
+  "verifiedAt": "2026-11-15T19:18:16.296Z",
+  "deployments": {
+    "workerVersion": "e231558b-8eb3-4f62-a4d2-9404271dbb9c",
+    "vercelDeployment": "dpl_DUdgG52f5mYwgddWLBuFrSHkTqhj"
+  },
+  "signedProxyVisitorIPVerified": true,
+  "testData": {
+    "letterRemoved": true,
+    "uploadRemoved": true,
+    "classTextUnchanged": true
+  }
+}

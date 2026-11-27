@@ -1,3 +1,4 @@
+import '../server/environment.js';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { openDatabase, createAdmin } from '../server/database.js';

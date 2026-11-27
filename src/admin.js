@@ -1,6 +1,8 @@
 ﻿import './admin.css';
 
 const escapeHtml = (value = '') => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+import { preparePhoto } from './image-upload.js';
+
 const clone = value => structuredClone(value);
 const menu = [['overview','Ringkasan'],['cover','Edit cover'],['teacher','Wali kelas'],['students','32 siswa'],['memories','Foto kebersamaan'],['messages','Pesan anonim'],['pages','Edit halaman'],['settings','Pengaturan'],['backup','Backup & restore']];
 const imageSource = value => /^(\/uploads\/|blob:)/.test(String(value || '')) ? value : '';
@@ -17,12 +19,17 @@ export async function mountAdmin(container, {onExit = () => {}, onSaved = () => 
   async function api(url, options = {}) {
     const {body, ...rest} = options;
     const isForm = body instanceof FormData;
-    const response = await fetch(url, {
-      ...rest, credentials: 'same-origin', signal: abort.signal,
-      headers: {...(!isForm && body !== undefined ? {'Content-Type':'application/json'} : {}), ...(csrfToken ? {'x-csrf-token':csrfToken} : {}), ...options.headers},
+    let response;
+    try {response = await fetch(url, {
+      ...rest, credentials: 'same-origin', signal: AbortSignal.any([abort.signal, AbortSignal.timeout(30000)]),
+      headers: {Accept:'application/json', ...(!isForm && body !== undefined ? {'Content-Type':'application/json'} : {}), ...(csrfToken ? {'x-csrf-token':csrfToken} : {}), ...options.headers},
       ...(body !== undefined ? {body:isForm ? body : JSON.stringify(body)} : {})
-    });
-    const data = await response.json().catch(() => ({}));
+    });} catch(error) {
+      if(abort.signal.aborted)throw error;
+      throw new Error(error.name==='TimeoutError'?'Server terlalu lama merespons. Coba lagi.':'Koneksi ke server terputus. Periksa koneksi internet lalu coba lagi.');
+    }
+    if(!response.headers.get('content-type')?.includes('application/json'))throw new Error('Layanan data belum tersedia. Silakan coba lagi setelah server terhubung.');
+    const data = await response.json().catch(() => {throw new Error('Respons server tidak dapat dibaca. Coba lagi.');});
     if (!response.ok) {
       const error = new Error(data.error || data.message || `Permintaan gagal (${response.status}).`);
       error.status = response.status;
@@ -152,7 +159,7 @@ export async function mountAdmin(container, {onExit = () => {}, onSaved = () => 
     if(!file) return;
     const audio=path==='settings.audioUrl';
     if(file.size>12*1024*1024) throw new Error('Ukuran file maksimal 12 MB.');
-    uploading++; const form=new FormData();form.append('file',file);
+    uploading++; const form=new FormData();
     let preview;
     if(!audio&&file.type.startsWith('image/')) {
       preview=URL.createObjectURL(file);objectUrls.add(preview);
@@ -160,7 +167,7 @@ export async function mountAdmin(container, {onExit = () => {}, onSaved = () => 
       if(wrapper)wrapper.innerHTML=`<img src="${escapeHtml(preview)}" alt="Preview foto yang akan diunggah">`;
     }
     inform('Mengunggah dan mengoptimalkan file…');
-    try {const result=await api('/api/admin/upload',{method:'POST',body:form});setPath(path,result.url);inform('File diunggah. Klik Simpan perubahan untuk menerapkannya ke buku.');}
+    try {form.append('file',audio?file:await preparePhoto(file));const result=await api('/api/admin/upload',{method:'POST',body:form});setPath(path,result.url);inform('File diunggah. Klik Simpan perubahan untuk menerapkannya ke buku.');}
     finally {uploading--;if(preview){URL.revokeObjectURL(preview);objectUrls.delete(preview);}render();}
   }
   function download(data,name) {

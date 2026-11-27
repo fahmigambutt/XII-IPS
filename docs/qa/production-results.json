@@ -9,15 +9,23 @@
       "status": "PASS"
     },
     {
-      "name": "Context loss presents a 3D retry action without switching into an HTML reader",
+      "name": "Context loss automatically preserves a usable bound book and page navigation",
       "status": "PASS"
     },
     {
-      "name": "API outage clearly labels offline seed content and refuses false message success",
+      "name": "API outage shows a compact status without blocking 3D or falsely saving a letter",
       "status": "PASS"
     },
     {
-      "name": "A device without WebGL receives a clear 3D recovery state, never a hidden reader",
+      "name": "Retry restores live content and saves the preserved letter for moderation",
+      "status": "PASS"
+    },
+    {
+      "name": "Mobile book stays usable during an outage and HTML rewrites cannot fake admin login",
+      "status": "PASS"
+    },
+    {
+      "name": "A phone without WebGL automatically opens and turns the canvas-textured CSS 3D book",
       "status": "PASS"
     },
     {

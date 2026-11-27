@@ -1,0 +1,209 @@
+{
+  "suite": "isolated-mobile-rendering",
+  "startedAt": "2026-11-16T00:48:16.229Z",
+  "checks": [
+    {
+      "name": "360×800 DPR3 normal: visible book, touch navigation, zoom and admin",
+      "status": "pass",
+      "durationMs": 8067
+    },
+    {
+      "name": "360×800 DPR3 no-webgl: visible book, touch navigation, zoom and admin",
+      "status": "pass",
+      "durationMs": 5399
+    },
+    {
+      "name": "390×844 DPR3 normal: visible book, touch navigation, zoom and admin",
+      "status": "pass",
+      "durationMs": 7700
+    },
+    {
+      "name": "390×844 DPR3 no-webgl: visible book, touch navigation, zoom and admin",
+      "status": "pass",
+      "durationMs": 11731
+    },
+    {
+      "name": "412×915 DPR3 normal: visible book, touch navigation, zoom and admin",
+      "status": "pass",
+      "durationMs": 7585
+    },
+    {
+      "name": "412×915 DPR3 no-webgl: visible book, touch navigation, zoom and admin",
+      "status": "pass",
+      "durationMs": 5218
+    },
+    {
+      "name": "390×650 DPR3 normal: visible book, touch navigation, zoom and admin",
+      "status": "pass",
+      "durationMs": 7536
+    },
+    {
+      "name": "390×650 DPR3 no-webgl: visible book, touch navigation, zoom and admin",
+      "status": "pass",
+      "durationMs": 5693
+    },
+    {
+      "name": "WebGL2 unavailable on DPR3 phone automatically uses the working CSS 3D book",
+      "status": "pass",
+      "durationMs": 3842
+    },
+    {
+      "name": "A phone losing its WebGL context keeps its active page and recovers navigation automatically",
+      "status": "pass",
+      "durationMs": 7607
+    }
+  ],
+  "screenshots": [
+    "docs/qa/mobile-webgl-open-390.png",
+    "docs/qa/mobile-css-closed-390.png",
+    "docs/qa/mobile-css-open-390.png",
+    "docs/qa/mobile-css-open-short-390.png"
+  ],
+  "metrics": [
+    {
+      "viewport": {
+        "width": 360,
+        "height": 800
+      },
+      "mode": "normal",
+      "renderer": "webgl",
+      "threeRevision": "181",
+      "quality": "lite",
+      "renderCount": 264,
+      "sampledFrames": 261,
+      "averageFpsWhileRendering": 56.4,
+      "onePercentLow": 10.4,
+      "calls": 12,
+      "triangles": 2370,
+      "textures": 6,
+      "geometries": 14,
+      "lastRenderMs": 0.6000000238418579,
+      "heapBytes": 8818568,
+      "startupMs": 774
+    },
+    {
+      "viewport": {
+        "width": 360,
+        "height": 800
+      },
+      "mode": "no-webgl",
+      "renderer": "css-3d",
+      "quality": "lite",
+      "renderCount": 256,
+      "textures": 6,
+      "averageFpsWhileRendering": null,
+      "startupMs": 136,
+      "renderFailure": "WebGL2 tidak tersedia pada perangkat ini."
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "mode": "normal",
+      "renderer": "webgl",
+      "threeRevision": "181",
+      "quality": "lite",
+      "renderCount": 265,
+      "sampledFrames": 263,
+      "averageFpsWhileRendering": 54.7,
+      "onePercentLow": 7.6,
+      "calls": 12,
+      "triangles": 2370,
+      "textures": 6,
+      "geometries": 14,
+      "lastRenderMs": 0.5,
+      "heapBytes": 9009132,
+      "startupMs": 383
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "mode": "no-webgl",
+      "renderer": "css-3d",
+      "quality": "lite",
+      "renderCount": 257,
+      "textures": 6,
+      "averageFpsWhileRendering": null,
+      "startupMs": 188,
+      "renderFailure": "WebGL2 tidak tersedia pada perangkat ini."
+    },
+    {
+      "viewport": {
+        "width": 412,
+        "height": 915
+      },
+      "mode": "normal",
+      "renderer": "webgl",
+      "threeRevision": "181",
+      "quality": "lite",
+      "renderCount": 266,
+      "sampledFrames": 263,
+      "averageFpsWhileRendering": 57.5,
+      "onePercentLow": 15.1,
+      "calls": 12,
+      "triangles": 2370,
+      "textures": 6,
+      "geometries": 14,
+      "lastRenderMs": 0.5,
+      "heapBytes": 8540376,
+      "startupMs": 457
+    },
+    {
+      "viewport": {
+        "width": 412,
+        "height": 915
+      },
+      "mode": "no-webgl",
+      "renderer": "css-3d",
+      "quality": "lite",
+      "renderCount": 259,
+      "textures": 6,
+      "averageFpsWhileRendering": null,
+      "startupMs": 132,
+      "renderFailure": "WebGL2 tidak tersedia pada perangkat ini."
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 650
+      },
+      "mode": "normal",
+      "renderer": "webgl",
+      "threeRevision": "181",
+      "quality": "lite",
+      "renderCount": 265,
+      "sampledFrames": 263,
+      "averageFpsWhileRendering": 54.5,
+      "onePercentLow": 7.3,
+      "calls": 12,
+      "triangles": 2370,
+      "textures": 6,
+      "geometries": 14,
+      "lastRenderMs": 0.4000000059604645,
+      "heapBytes": 8222304,
+      "startupMs": 425
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 650
+      },
+      "mode": "no-webgl",
+      "renderer": "css-3d",
+      "quality": "lite",
+      "renderCount": 259,
+      "textures": 6,
+      "averageFpsWhileRendering": null,
+      "startupMs": 130,
+      "renderFailure": "WebGL2 tidak tersedia pada perangkat ini."
+    }
+  ],
+  "browserErrors": [],
+  "limits": [
+    "Headless desktop Chrome with mobile touch/DPR emulation and disabled graphics contexts; physical Android/in-app Chrome must be checked separately."
+  ],
+  "finishedAt": "2026-11-16T00:49:29.638Z"
+}

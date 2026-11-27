@@ -10,3 +10,11 @@ data/
 *.sqlite-wal
 *.log
 test-results/
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+.vercel/
+
+.claude/

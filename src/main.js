@@ -23,6 +23,8 @@ document.querySelector('#app').innerHTML = `
     <div class="page-actions" hidden><button id="write-letter" class="primary-button" hidden>Tulis pesan ${arrow}</button><button id="view-letters" class="text-button" hidden>Lihat surat yang diterima</button></div>
     <nav class="book-navigation" aria-label="Navigasi halaman" hidden><button id="prev" class="round-button" aria-label="Halaman sebelumnya">${arrow}</button><div class="page-indicator"><span id="page-number" aria-live="polite">02 — 03</span><div class="page-dots" aria-hidden="true">${[2,4,6,8,10,12].map(p=>`<span data-progress="${p}"></span>`).join('')}</div></div><button id="next" class="round-button" aria-label="Halaman berikutnya">${arrow}</button></nav>
     <p class="interaction-hint" id="interaction-hint">KLIK SAMPUL UNTUK MEMBUKA</p>
+    <button id="mobile-open-book" class="primary-button" data-open-book>Buka buku kenangan ${arrow}</button>
+    <div id="connection-status" class="connection-status" role="status" hidden><p id="connection-message"></p><button id="retry-connection" type="button">Coba lagi</button></div>
     <div id="fallback-note" class="fallback-note" role="status" hidden><p id="fallback-message"></p><button id="retry-3d" class="primary-button">Muat ulang 3D</button></div>
   </main>
   <footer class="site-footer"><a href="#admin" id="admin-link" hidden>ADMIN</a><span class="footer-signature">32 stories. <em>One place to remember.</em></span><div class="utility"><button id="audio" class="icon-button" aria-label="Aktifkan audio" title="Audio"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 5-6 5H3v4h3l6 5V5Zm4 4 5 6m0-6-5 6" stroke="currentColor" stroke-width="1.3"/></svg></button><button id="fullscreen" class="icon-button" aria-label="Layar penuh" title="Layar penuh"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5" stroke="currentColor" stroke-width="1.3"/></svg></button></div></footer>
@@ -34,13 +36,28 @@ document.querySelector('#app').innerHTML = `
 <dialog id="photo-dialog" class="photo-dialog"><button class="dialog-close" data-dialog-close aria-label="Tutup foto">×</button><img id="full-photo" alt="Foto kenangan yang diperbesar"><p id="photo-caption"></p></dialog>`;
 
 const $ = selector => document.querySelector(selector), experience = $('#experience');
-let content, textures, book, audio, messages = [], offline = false, failed3D = false, isOpen = false, activePage = 2, adminCleanup;
+let content, textures, book, audio, messages = [], offline = false, failed3D = false, isOpen = false, activePage = 2, adminCleanup, reconnecting = false;
+let renderMode = 'webgl', recoveringRenderer, renderFailure;
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 let notificationTimer;
 function notify(message) { $('#notification').textContent = message; $('#notification').hidden = false; clearTimeout(notificationTimer); notificationTimer = setTimeout(()=>$('#notification').hidden=true,5000); }
 async function request(path,options={}) {
-  const response=await fetch(path,{...options,headers:{...(options.body instanceof FormData?{}:{'Content-Type':'application/json'}),...options.headers}});
-  const result=await response.json(); if(!response.ok)throw new Error(result.error||'Permintaan gagal. Coba lagi.');return result;
+  let response;
+  try {response=await fetch(path,{...options,credentials:'same-origin',signal:options.signal||AbortSignal.timeout(12000),headers:{Accept:'application/json',...(options.body!==undefined&&!(options.body instanceof FormData)?{'Content-Type':'application/json'}:{}),...options.headers}});}
+  catch(error){throw new Error(error.name==='TimeoutError'?'Server terlalu lama merespons. Coba lagi.':'Koneksi ke server terputus. Periksa koneksi internet lalu coba lagi.');}
+  if(!response.headers.get('content-type')?.includes('application/json'))throw new Error('Layanan data belum tersedia. Coba hubungkan kembali ke server.');
+  const result=await response.json().catch(()=>{throw new Error('Respons server tidak dapat dibaca. Coba lagi.');});
+  if(!response.ok)throw new Error(result.error||'Permintaan gagal. Coba lagi.');return result;
+}
+async function fetchContent() {
+  const data=await request('/api/content');
+  if(!data||typeof data.cover?.title!=='string'||typeof data.cover?.year!=='string'||!data.settings||!Array.isArray(data.students)||!Array.isArray(data.pages))throw new Error('Konten server tidak valid. Coba lagi.');
+  return data;
+}
+function setConnection(connected, initial=false) {
+  const wasOffline=offline;offline=!connected;$('#connection-status').hidden=connected;
+  if(!connected)$('#connection-message').textContent=initial?'Server belum terhubung. Konten awal ditampilkan.':'Koneksi server terputus. Pesan belum dapat dikirim.';
+  if(connected&&wasOffline)notify('Backend kembali terhubung.');
 }
 function applyBranding() {
   document.title=`${content.cover.title} Memories — ${content.cover.tagline}`;
@@ -74,6 +91,7 @@ async function navigateAdjacent(page) {
   await book.goTo(target);
 }
 async function loadMessages() {
+  if(offline)return;
   try{const data=await request('/api/messages');messages=data.messages||[];if(textures.setMessages(messages)&&book?.state==='READING')await book.refresh();updatePage(activePage);}catch{}
 }
 function compose() {
@@ -93,7 +111,9 @@ $('.brand').addEventListener('click',closeBook);$('#close-book').addEventListene
 $('#prev').addEventListener('click',()=>book?.previous());$('#next').addEventListener('click',()=>book?.next());
 $('#zoom-in').addEventListener('click',()=>book?.zoomBy(.25));$('#zoom-out').addEventListener('click',()=>book?.zoomBy(-.25));$('#reset-view').addEventListener('click',()=>book?.resetView());
 $('#write-letter').addEventListener('click',compose);$('#view-letters').addEventListener('click',showLetters);
-$('#retry-3d').addEventListener('click',()=>location.reload());
+$('#retry-3d').addEventListener('click',()=>activateFallback());
+$('#retry-connection').addEventListener('click',()=>reloadContent(true));
+window.addEventListener('online',()=>reloadContent());
 motionPreference.addEventListener('change',e=>{if(book)book.reducedMotion=e.matches;});
 $('#audio').addEventListener('click',async()=>{const enabled=await audio.toggle();applyBranding();notify(enabled?(content.settings.audioUrl?'Audio aktif.':'Suara kertas aktif. Musik belum ditambahkan.'):'Audio nonaktif.');});
 $('#fullscreen').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{notify('Layar penuh tidak tersedia di browser ini.');}});
@@ -107,13 +127,17 @@ document.addEventListener('keydown',e=>{
 $('#letter-body').addEventListener('input',e=>$('#letter-counter').textContent=`${e.target.value.length} / 1000`);
 $('#letter-form').addEventListener('submit',async e=>{
   e.preventDefault();const button=e.target.querySelector('[type=submit]');button.disabled=true;$('#letter-result').textContent='Mengirim surat…';
-  try{if(offline)throw new Error('Backend belum terhubung. Jalankan npm run dev untuk mengirim pesan.');await request('/api/messages',{method:'POST',body:JSON.stringify({recipientId:Number($('#recipient').value),body:$('#letter-body').value,website:e.target.elements.website.value})});$('#letter-result').textContent='Surat tersimpan. Pesanmu menunggu persetujuan admin.';e.target.reset();$('#letter-counter').textContent='0 / 1000';}catch(error){$('#letter-result').textContent=error.message;}finally{button.disabled=false;}
+  try{if(offline){await reloadContent(true);if(offline)throw new Error('Server belum terhubung. Surat belum dikirim; coba lagi setelah koneksi pulih.');}await request('/api/messages',{method:'POST',body:JSON.stringify({recipientId:Number($('#recipient').value),body:$('#letter-body').value,website:e.target.elements.website.value})});$('#letter-result').textContent='Surat tersimpan. Pesanmu menunggu persetujuan admin.';e.target.reset();$('#letter-counter').textContent='0 / 1000';}catch(error){$('#letter-result').textContent=error.message;}finally{button.disabled=false;}
 });
 async function reloadContent(force=false) {
-  if(!$('#admin-root').hidden&&!force)return;if(!force&&book&&!['READING','CLOSED_IDLE'].includes(book.state))return;
-  try{const next=await request('/api/content');if(offline){offline=false;if(!failed3D)$('#fallback-note').hidden=true;notify('Backend kembali terhubung.');}
-    if(force||next.version!==content.version){content=next;textures.setContent(content);textures.setMessages(messages);await book?.refresh();book?.applySettings(content.settings);audio.updateSettings(content.settings);applyBranding();updatePage(activePage);notify('Buku telah diperbarui.');}
-  }catch{}
+  if(reconnecting||!textures)return;if(!$('#admin-root').hidden&&!force)return;if(!force&&book&&!['READING','CLOSED_IDLE'].includes(book.state))return;
+  reconnecting=true;$('#retry-connection').disabled=true;$('#retry-connection').textContent='Menghubungkan…';
+  try{
+    let next;try{next=await fetchContent();}catch{setConnection(false);return;}
+    const wasOffline=offline;setConnection(true);
+    if(force||wasOffline||next.version!==content.version){content=next;textures.setContent(content);textures.setMessages(messages);await book?.refresh();book?.applySettings(content.settings);audio.updateSettings(content.settings);applyBranding();updatePage(activePage);if(!wasOffline)notify('Buku telah diperbarui.');}
+    if(wasOffline)await loadMessages();
+  }catch(error){notify(error.message);}finally{reconnecting=false;$('#retry-connection').disabled=false;$('#retry-connection').textContent='Coba lagi';}
 }
 async function route() {
   if(location.hash==='#admin'){
@@ -125,23 +149,47 @@ async function route() {
   }
 }
 window.addEventListener('hashchange',route);
-function fail3D(message) {failed3D=true;$('#fallback-message').textContent=message;$('#fallback-note').hidden=false;$('#retry-3d').hidden=false;}
+function fail3D(message) {
+  failed3D=true;$('#fallback-message').textContent=message;$('#fallback-note').hidden=false;$('#retry-3d').hidden=false;
+  $('#admin-link').hidden=false;$('#interaction-hint').textContent='COBA MUAT ULANG BUKU';
+}
+function rigOptions() {
+  return {quality:window.innerWidth<760?'lite':content.settings.quality,reducedMotion:motionPreference.matches,onState:updateState,onPage:updatePage,onTurn:()=>audio.rustle(),onAction:(page,uv)=>{
+    if(!uv)return;const x=uv.x,y=1-uv.y;
+    const hit=textures.photoHotspots?.get(page)?.find(p=>x>=p.x&&x<=p.x+p.width&&y>=p.y&&y<=p.y+p.height);
+    if(hit&&safeImageURL(hit.url)){$('#full-photo').src=hit.url;$('#photo-caption').textContent=hit.caption||'';$('#photo-dialog').showModal();return;}
+    if(page===11&&y>.80)compose();if(page===12&&y>.83&&y<.92)closeBook();
+  },onFailure:message=>{activateFallback(message);}};
+}
+async function activateFallback(cause) {
+  if(recoveringRenderer)return recoveringRenderer;
+  const previous=book, previousPage=activePage, wasOpen=isOpen;
+  recoveringRenderer=(async()=>{
+    renderFailure=cause||renderFailure;failed3D=false;$('#fallback-note').hidden=true;
+    previous?.dispose();book=undefined;
+    try{
+      const {CSSBookRig}=await import('./CSSBookRig.js');
+      book=new CSSBookRig($('#stage'),textures,rigOptions());renderMode='css-3d';
+      await book.init();book.applySettings(content.settings);
+      if(wasOpen){await book.open();if(previousPage>2)await book.goTo(previousPage);}
+      book.pause(!$('#admin-root').hidden);
+      document.documentElement.dataset.bookRenderer=renderMode;
+    }catch(error){book?.dispose();book=undefined;fail3D('Buku belum dapat ditampilkan. Coba muat ulang buku atau buka di browser lain.');console.warn('Book renderer:',error.message);}
+  })();
+  try{await recoveringRenderer;}finally{recoveringRenderer=undefined;}
+}
 async function start(){
   const startedAt=performance.now();
-  try{content=await request('/api/content');}catch{content=createSeed();offline=true;$('#fallback-message').textContent='MODE OFFLINE · Konten awal saja. Backend belum terhubung; pesan tidak dapat disimpan.';$('#fallback-note').hidden=false;$('#retry-3d').hidden=true;}
-  await document.fonts.ready;textures=new PageTextureRenderer(content,{resolution:window.innerWidth<760?1024:1536,anisotropy:8});audio=new AudioManager(content.settings);applyBranding();
+  try{content=await fetchContent();setConnection(true);}catch{content=createSeed();setConnection(false,true);}
+  await document.fonts.ready;textures=new PageTextureRenderer(content,{resolution:window.innerWidth<760?768:1536,anisotropy:window.innerWidth<760?1:8,imageCacheLimit:window.innerWidth<760?6:24});audio=new AudioManager(content.settings);applyBranding();
   try{
-    book=new BookRig($('#stage'),textures,{quality:window.innerWidth<760?'lite':content.settings.quality,reducedMotion:motionPreference.matches,onState:updateState,onPage:updatePage,onTurn:()=>audio.rustle(),onAction:(page,uv)=>{
-      if(!uv)return;const x=uv.x,y=1-uv.y;
-      const hit=textures.photoHotspots?.get(page)?.find(p=>x>=p.x&&x<=p.x+p.width&&y>=p.y&&y<=p.y+p.height);
-      if(hit&&safeImageURL(hit.url)){$('#full-photo').src=hit.url;$('#photo-caption').textContent=hit.caption||'';$('#photo-dialog').showModal();return;}
-      if(page===11&&y>.80)compose();if(page===12&&y>.83&&y<.92)closeBook();
-    },onFailure:fail3D});
+    book=new BookRig($('#stage'),textures,rigOptions());
     book.applySettings(content.settings);await book.init();
-  }catch(error){console.warn('WebGL:',error.message);fail3D('Tampilan 3D tidak dapat dimuat. Aktifkan WebGL di browser, lalu muat ulang buku.');}
+    document.documentElement.dataset.bookRenderer=renderMode;
+  }catch(error){await activateFallback(error.message);}
   updatePage(2);$('#loading').classList.add('done');await loadMessages();await route();
   const startupMs=performance.now()-startedAt;
-  window.__YEARBOOK__={get state(){return book?.state||'UNAVAILABLE';},get page(){return activePage;},get content(){return content;},get rig(){return book;},open:openBook,close:closeBook,next:()=>book?.next(),previous:()=>book?.previous(),goTo:navigateAdjacent,metrics:()=>({...book?.metrics(),startupMs:+startupMs.toFixed(0)})};
+  window.__YEARBOOK__={get state(){return book?.state||'UNAVAILABLE';},get page(){return activePage;},get content(){return content;},get rig(){return book;},open:openBook,close:closeBook,next:()=>book?.next(),previous:()=>book?.previous(),goTo:navigateAdjacent,metrics:()=>({renderer:renderMode,...book?.metrics(),startupMs:+startupMs.toFixed(0),renderFailure})};
   document.documentElement.dataset.ready='true';
 }
 start().catch(error=>{$('#loading').classList.add('done');notify(error.message);});

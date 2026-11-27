@@ -1,9 +1,35 @@
-
 {
+  "$schema": "node_modules/wrangler/config-schema.json",
   "name": "xii-ips",
-  "compatibility_date": "2026-11-15",
+  "main": "workers/index.js",
+  "compatibility_date": "2026-11-13",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": true,
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api",
+      "/api/*",
+      "/uploads/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "xii-ips-yearbook",
+      "migrations_dir": "migrations",
+      "database_id": "f0f85853-3e12-4875-8a3d-95a59618ef98"
+    }
+  ],
+  "vars": {
+    "PUBLIC_ORIGINS": "https://kelasips.vercel.app"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "account_id": "a53a3572153ef521c68e040bcf1e637d"
 }

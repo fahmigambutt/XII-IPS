@@ -1,0 +1,19 @@
+{
+  "url": "https://kelasips.vercel.app",
+  "verifiedAt": "2026-11-16T00:57:24.324Z",
+  "checks": [
+    {
+      "name": "Public mobile context loss recovers the active page and navigation",
+      "status": "pass"
+    },
+    {
+      "name": "Public mobile normal cover, opening, navigation, zoom and admin",
+      "status": "pass"
+    },
+    {
+      "name": "Public mobile no-webgl cover, opening, navigation, zoom and admin",
+      "status": "pass"
+    }
+  ],
+  "browserErrors": []
+}

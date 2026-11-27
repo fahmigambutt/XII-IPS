@@ -1,0 +1,57 @@
+{
+  "suite": "isolated-worker-d1-browser",
+  "startedAt": "2026-11-15T19:04:59.683Z",
+  "checks": [
+    {
+      "name": "Current Vite frontend builds and local D1 migrations/admin seed complete",
+      "status": "pass",
+      "durationMs": 10164
+    },
+    {
+      "name": "Worker serves the online cover and interactive 3D navigation",
+      "status": "pass",
+      "durationMs": 7681
+    },
+    {
+      "name": "Browser admin login and CSRF-protected CMS changes persist in D1 after reload",
+      "status": "pass",
+      "durationMs": 2631
+    },
+    {
+      "name": "4000×3000 JPEG dashboard upload becomes a <=1800px WebP stored in D1",
+      "status": "pass",
+      "durationMs": 2262
+    },
+    {
+      "name": "Public letter form writes a pending D1 message and dashboard moderation publishes it",
+      "status": "pass",
+      "durationMs": 5699
+    },
+    {
+      "name": "Worker restart preserves browser session, edited cover, photo and moderated letter",
+      "status": "pass",
+      "durationMs": 9515
+    }
+  ],
+  "browserErrors": [],
+  "screenshots": [
+    "docs/qa/worker-cover.png"
+  ],
+  "limits": [
+    "Local Wrangler workerd runtime with real D1 files; public HTTPS deployment is verified separately."
+  ],
+  "upload": {
+    "input": {
+      "width": 4000,
+      "height": 3000,
+      "mime": "image/jpeg"
+    },
+    "output": {
+      "width": 1800,
+      "height": 1350,
+      "mime": "image/webp",
+      "bytes": 4470
+    }
+  },
+  "finishedAt": "2026-11-15T19:05:42.429Z"
+}

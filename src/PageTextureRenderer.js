@@ -152,10 +152,11 @@ function drawCropped(ctx, image, x, y, width, height, position = '50% 50%') {
 }
 
 export class PageTextureRenderer {
-  constructor(content, { resolution = 1024, anisotropy = 4 } = {}) {
+  constructor(content, { resolution = 1024, anisotropy = 4, imageCacheLimit = 24 } = {}) {
     this.content = content;
     this.resolution = resolution;
     this.anisotropy = anisotropy;
+    this.imageCacheLimit = imageCacheLimit;
     this.cache = new Map();
     this.images = new Map();
     this.generation = 0;
@@ -178,7 +179,7 @@ export class PageTextureRenderer {
       image.src = url;
     });
     this.images.set(url, pending);
-    if (this.images.size > 24) this.images.delete(this.images.keys().next().value);
+    if (this.images.size > this.imageCacheLimit) this.images.delete(this.images.keys().next().value);
     return pending;
   }
 
