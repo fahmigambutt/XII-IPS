@@ -1,131 +1,104 @@
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { chromium } from '@playwright/test';
 import { createApp } from '../server/app.js';
 import { createAdmin } from '../server/database.js';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve, dirname } from 'node:path';
-import { randomBytes } from 'node:crypto';
-import assert from 'node:assert/strict';
-const dataDir=await mkdtemp(join(tmpdir(),'yearbook-production-'));
-const app=createApp({dataDir,production:true});
-const password=randomBytes(20).toString('hex');
-await createAdmin(app.locals.db,'production-qa',password);
-const server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));});
-const url=`http://127.0.0.1:${server.address().port}`;
-const browser=await chromium.launch({channel:'chrome',headless:true});
-const results=[],errors=[];
-const pass=name=>{results.push({name,status:'PASS'});console.log(`PASS ${name}`);};
-try{
-  const page=await browser.newPage({viewport:{width:1440,height:960}});
-  page.on('pageerror',e=>errors.push(e.message));
-  page.on('console',message=>{if(/Refused to|Content Security Policy/i.test(message.text()))errors.push(message.text());});
-  const response=await page.goto(url);
+
+const dataDir = await mkdtemp(join(tmpdir(), 'afterframe-production-'));
+const app = createApp({ dataDir, production: true, secureCookies: false });
+const password = randomBytes(20).toString('hex');
+await createAdmin(app.locals.db, 'production-qa', password);
+const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+const url = `http://127.0.0.1:${server.address().port}`;
+
+let browser;
+const results = [];
+const errors = [];
+const pass = (name, detail = '') => {
+  results.push({ name, status: 'PASS', detail });
+  console.log(`PASS ${name}${detail ? ': ' + detail : ''}`);
+};
+
+try {
+  try { browser = await chromium.launch({ channel: 'chrome', headless: true }); }
+  catch { browser = await chromium.launch({ headless: true }); }
+
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (/Refused to|Content Security Policy/i.test(m.text())) errors.push(m.text());
+  });
+
+  // Measure navigation & CLS on built production bundle
+  await page.addInitScript(() => {
+    window.__perf = { cls: 0, lcp: 0 };
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        if (!entry.hadRecentInput) window.__perf.cls += entry.value;
+      }
+    }).observe({ type: 'layout-shift', buffered: true });
+    new PerformanceObserver((list) => {
+      const last = list.getEntries().at(-1);
+      if (last) window.__perf.lcp = last.startTime;
+    }).observe({ type: 'largest-contentful-paint', buffered: true });
+  });
+
+  const response = await page.goto(url);
   assert.ok(response.headers()['content-security-policy']);
-  await page.waitForFunction(()=>document.documentElement.dataset.ready==='true');
-  await page.locator('#loading').waitFor({state:'hidden'});
-  await page.screenshot({path:'docs/qa/production-cover.png'});
-  await page.evaluate(()=>window.__YEARBOOK__.open());
-  for(const next of [4,6,8,10,12]){await page.locator('#next').click();await page.waitForFunction(next=>window.__YEARBOOK__.page===next&&window.__YEARBOOK__.state==='READING',next);}
-  assert.equal(await page.locator('#reader,#reader-toggle,.chapter-rail').count(),0);
-  pass('Built dist serves with production CSP, local fonts and interactive 3D');
-  await page.evaluate(()=>window.__YEARBOOK__.close());
-  await page.locator('#admin-link').click();
-  await page.getByLabel('Username',{exact:true}).fill('production-qa');
-  await page.getByLabel('Password',{exact:true}).fill(password);
-  await page.getByRole('button',{name:'Masuk dashboard'}).click();
-  await page.getByRole('heading',{name:'Ringkasan',exact:true}).waitFor();
-  await page.locator('[data-section="cover"]').first().click();
-  await page.locator('[data-path="cover.tagline"]').fill('OUR PRODUCTION CHECK');
-  await page.getByRole('button',{name:'Simpan perubahan',exact:true}).click();
-  await page.waitForFunction(()=>document.querySelector('[data-unsaved]')?.textContent==='Tersimpan di database');
-  assert.equal((await(await fetch(`${url}/api/content`)).json()).cover.tagline,'OUR PRODUCTION CHECK');
-  pass('Production login and CSRF-protected CMS write persist');
-  await page.locator('[data-action="exit"]').last().click();
-  await page.locator('#experience').waitFor({state:'visible'});
-  await page.evaluate(()=>window.__YEARBOOK__.open());
-  await page.locator('#stage canvas').dispatchEvent('webglcontextlost');
-  await page.waitForFunction(()=>window.__YEARBOOK__.metrics().renderer==='css-3d'&&window.__YEARBOOK__.state==='READING');
-  assert.equal(await page.locator('#fallback-note').isVisible(),false);
-  assert.equal(await page.locator('#reader,#reader-toggle').count(),0);
-  await page.locator('#next').click();
-  await page.waitForFunction(()=>window.__YEARBOOK__.page===4&&window.__YEARBOOK__.state==='READING');
-  pass('Context loss automatically preserves a usable bound book and page navigation');
-  await page.close();
-  const offline=await browser.newPage({viewport:{width:1440,height:960}});
-  await offline.route('**/api/**',route=>route.abort());
-  await offline.goto(url);await offline.waitForFunction(()=>document.documentElement.dataset.ready==='true');
-  await offline.locator('#loading').waitFor({state:'hidden'});
-  assert.equal(await offline.locator('#connection-status').isVisible(),true);
-  assert.match(await offline.locator('#connection-message').textContent(),/Konten awal ditampilkan/);
-  assert.equal(await offline.locator('#fallback-note').isVisible(),false);
-  const offlineStatus=await offline.locator('#connection-status').boundingBox();
-  assert.ok(offlineStatus.width<400&&offlineStatus.height<110,'Connection status should stay compact');
-  await offline.getByRole('button',{name:'Buka buku kenangan'}).click();
-  await offline.waitForFunction(()=>window.__YEARBOOK__.state==='READING');
-  for(const next of [4,6,8,10]){await offline.locator('#next').click();await offline.waitForFunction(next=>window.__YEARBOOK__.page===next&&window.__YEARBOOK__.state==='READING',next);}
-  const composePoint=await offline.evaluate(()=>{const r=window.__YEARBOOK__.rig;const v=r.camera.position.clone().set(1.175,-1.116,.1);r.book.localToWorld(v);v.project(r.camera);const box=r.canvas.getBoundingClientRect();return{x:box.left+(v.x+1)*box.width/2,y:box.top+(1-v.y)*box.height/2};});
-  await offline.mouse.click(composePoint.x,composePoint.y);
-  await offline.locator('#letter-dialog').waitFor({state:'visible'});
-  await offline.getByLabel('Surat ini untuk').selectOption('1');
-  const offlineLetter='Pesan yang tidak boleh diklaim tersimpan saat offline.';
-  await offline.getByLabel('Yang ingin kamu sampaikan').fill(offlineLetter);
-  await offline.getByRole('button',{name:'Kirim surat'}).click();
-  await offline.getByText('Server belum terhubung. Surat belum dikirim; coba lagi setelah koneksi pulih.').waitFor();
-  assert.equal(await offline.getByLabel('Yang ingin kamu sampaikan').inputValue(),offlineLetter);
-  assert.equal(app.locals.db.prepare('SELECT COUNT(*) AS total FROM messages').get().total,0);
-  pass('API outage shows a compact status without blocking 3D or falsely saving a letter');
-  await offline.locator('#letter-dialog [data-dialog-close]').click();
+  await page.waitForFunction(() => document.documentElement.dataset.ready === 'true');
+  const skip = page.locator('[data-intro-skip]');
+  if (await skip.isVisible()) await skip.click();
+  await page.screenshot({ path: 'docs/qa/production-cover.png' });
+
+  const perf = await page.evaluate(() => ({
+    ...window.__perf,
+    ...window.__AFTERFRAME__.metrics(),
+  }));
+  assert.ok(perf.cls <= 0.1, `CLS exceeded 0.1: ${perf.cls}`);
+  pass('Built dist serves under production CSP with local fonts and low CLS', `LCP=${Math.round(perf.lcp)}ms, CLS=${perf.cls.toFixed(4)}, startup=${perf.startupMs}ms`);
+
+  // Admin login & CSRF write on production build
+  await page.locator('#admin-nav-link').click();
+  await page.getByLabel('Username', { exact: true }).fill('production-qa');
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.locator('[data-admin-login] button[type="submit"]').click();
+  await page.getByRole('heading', { name: 'Ringkasan', exact: true }).waitFor();
+  await page.locator('[data-section="identity"]').first().click();
+  await page.locator('[data-path="cover.tagline"]').fill('PRODUCTION VERIFIED ARCHIVE');
+  await page.getByRole('button', { name: 'Simpan perubahan', exact: true }).click();
+  await page.getByText('Perubahan berhasil disimpan dan dipublikasikan.').waitFor();
+  assert.equal((await (await fetch(`${url}/api/content`)).json()).cover.tagline, 'PRODUCTION VERIFIED ARCHIVE');
+  pass('Production Admin Studio login and CSRF-protected write persist');
+
+  // Offline resilience & message preservation
+  const offline = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  await offline.route('**/api/**', (route) => route.abort());
+  await offline.goto(`${url}/#people`);
+  await offline.waitForFunction(() => document.documentElement.dataset.ready === 'true');
+  assert.equal(await offline.locator('#connection-banner').isVisible(), true);
+  await offline.locator('[data-open-compose]').first().click();
+  await offline.locator('#compose-recipient').selectOption('1');
+  const body = 'Pesan tetap terjaga ketika jaringan terputus sementara.';
+  await offline.locator('#compose-body').fill(body);
+  await offline.locator('#compose-form button[type="submit"]').click();
+  await offline.getByText('Koneksi ke server terputus.').waitFor();
+  assert.equal(await offline.locator('#compose-body').inputValue(), body);
+  assert.equal(app.locals.db.prepare('SELECT COUNT(*) AS total FROM messages').get().total, 0);
+
   await offline.unroute('**/api/**');
-  await offline.locator('#retry-connection').click();
-  await offline.waitForFunction(()=>document.querySelector('#connection-status').hidden&&!document.querySelector('#retry-connection').disabled&&window.__YEARBOOK__.content.cover.tagline==='OUR PRODUCTION CHECK');
-  await offline.locator('#write-letter').click();
-  assert.equal(await offline.getByLabel('Yang ingin kamu sampaikan').inputValue(),offlineLetter);
-  await offline.getByLabel('Surat ini untuk').selectOption('1');
-  await offline.getByRole('button',{name:'Kirim surat'}).click();
-  await offline.getByText('Surat tersimpan. Pesanmu menunggu persetujuan admin.').waitFor();
-  assert.equal(app.locals.db.prepare('SELECT status FROM messages WHERE body = ?').get(offlineLetter).status,'pending');
-  assert.equal((await(await fetch(`${url}/api/messages`)).json()).messages.length,0);
-  pass('Retry restores live content and saves the preserved letter for moderation');
-  await offline.close();
-  const staticFallback=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
-  staticFallback.on('pageerror',e=>errors.push(e.message));
-  await staticFallback.route('**/api/**',route=>route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><title>Static fallback</title>'}));
-  await staticFallback.goto(url);await staticFallback.waitForFunction(()=>document.documentElement.dataset.ready==='true');
-  await staticFallback.locator('#loading').waitFor({state:'hidden'});
-  assert.equal(await staticFallback.locator('#connection-status').isVisible(),true);
-  assert.equal(await staticFallback.locator('#fallback-note').isVisible(),false);
-  assert.equal(await staticFallback.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-  const coverPoint=await staticFallback.evaluate(()=>{const r=window.__YEARBOOK__.rig;const v=r.coverFace.position.clone().set(0,0,0);r.coverFace.localToWorld(v);v.project(r.camera);const box=r.canvas.getBoundingClientRect();return{x:box.left+(v.x+1)*box.width/2,y:box.top+(1-v.y)*box.height/2};});
-  assert.equal(await staticFallback.evaluate(({x,y})=>document.elementFromPoint(x,y)?.tagName,coverPoint),'CANVAS');
-  await staticFallback.mouse.click(coverPoint.x,coverPoint.y);
-  await staticFallback.waitForFunction(()=>window.__YEARBOOK__.state==='READING');
-  await staticFallback.locator('#next').click();
-  await staticFallback.waitForFunction(()=>window.__YEARBOOK__.page===3&&window.__YEARBOOK__.state==='READING');
-  await staticFallback.locator('#close-book').click();
-  await staticFallback.locator('#admin-link').click();
-  await staticFallback.getByLabel('Username',{exact:true}).fill('production-qa');
-  await staticFallback.getByLabel('Password',{exact:true}).fill(password);
-  await staticFallback.getByRole('button',{name:'Masuk dashboard'}).click();
-  await staticFallback.getByText('Layanan data belum tersedia. Silakan coba lagi setelah server terhubung.').waitFor();
-  assert.equal(await staticFallback.getByRole('heading',{name:'Ringkasan',exact:true}).count(),0);
-  pass('Mobile book stays usable during an outage and HTML rewrites cannot fake admin login');
-  await staticFallback.close();
-  const noGL=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:3});
-  await noGL.addInitScript(()=>{const native=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return /webgl/.test(type)?null:native.call(this,type,...args);};});
-  await noGL.goto(url);await noGL.waitForFunction(()=>document.documentElement.dataset.ready==='true');
-  assert.equal(await noGL.evaluate(()=>window.__YEARBOOK__.metrics().renderer),'css-3d');
-  assert.equal(await noGL.locator('#fallback-note').isVisible(),false);
-  assert.equal(await noGL.locator('#reader,#reader-toggle').count(),0);
-  await noGL.getByRole('button',{name:'Buka buku kenangan'}).click();
-  await noGL.waitForFunction(()=>window.__YEARBOOK__.state==='READING');
-  await noGL.locator('#next').click();
-  await noGL.waitForFunction(()=>window.__YEARBOOK__.page===3&&window.__YEARBOOK__.state==='READING');
-  pass('A phone without WebGL automatically opens and turns the canvas-textured CSS 3D book');await noGL.close();
-  assert.deepEqual(errors,[]);pass('No JavaScript errors or CSP violations in production flow');
-}catch(error){results.push({name:'Production integration',status:'FAIL',detail:error.stack});console.error(error);process.exitCode=1;}
-finally{
-  await writeFile('docs/qa/production-results.json',JSON.stringify({results,errors,limits:['Local HTTP production-mode build; external HTTPS reverse proxy not tested']},null,2));
-  await browser.close();await new Promise(resolve=>server.close(resolve));app.locals.close();
-  assert.equal(dirname(resolve(dataDir)),resolve(tmpdir()));assert.ok(dataDir.includes('yearbook-production-'));
-  await rm(dataDir,{recursive:true,force:true});
+  await offline.locator('#compose-form button[type="submit"]').click();
+  await offline.getByText('Surat tersimpan dan menunggu persetujuan moderator.').waitFor();
+  assert.equal(app.locals.db.prepare('SELECT status FROM messages WHERE body = ?').get(body).status, 'pending');
+  pass('Offline outage banner, preserved letter input, and recovery work');
+
+  assert.deepEqual(errors, []);
+  await writeFile('docs/qa/production-results.json', JSON.stringify({ suite: 'production-qa', perf, results, errors }, null, 2));
+} finally {
+  await browser?.close();
+  await new Promise((resolve) => server.close(resolve));
+  app.locals.close();
+  await rm(dataDir, { recursive: true, force: true });
 }

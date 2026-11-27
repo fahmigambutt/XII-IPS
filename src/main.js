@@ -1,199 +1,619 @@
+import '@fontsource-variable/archivo/wght.css';
 import '@fontsource/cormorant-garamond/latin-400.css';
 import '@fontsource/cormorant-garamond/latin-400-italic.css';
 import '@fontsource/cormorant-garamond/latin-500.css';
-import '@fontsource/dm-sans/latin-400.css';
-import '@fontsource/dm-sans/latin-500.css';
+import '@fontsource/ibm-plex-mono/latin-400.css';
+import '@fontsource/ibm-plex-mono/latin-500.css';
 import './style.css';
-import { BookRig } from './BookRig.js';
-import { PageTextureRenderer } from './PageTextureRenderer.js';
-import { AudioManager } from './AudioManager.js';
-import { escapeHTML as esc, safeImageURL } from './page-content.js';
+
+import { normalizeContent, publicContent } from '../server/content-model.js';
 import { createSeed } from '../server/seed.js';
+import { AudioManager } from './AudioManager.js';
+import { createLightboxController } from './components/lightbox.js';
+import { mountMemoryCinema } from './components/memory-cinema.js';
+import { createMemoryDetailController } from './components/memory-detail.js';
+import { mountCollectionRails } from './components/rail.js';
+import { selectMemories } from './data/selectors.js';
+import {
+  AdaptiveMotionController,
+  bindInteractiveDepth,
+  mountScrollChoreography,
+} from './motion/adaptive-motion.js';
+import { mountHeroWebGLStage } from './motion/webgl-stage.js';
+import {
+  ICONS,
+  escapeHTML as esc,
+  openManagedDialog,
+  safeImageURL,
+} from './utils/dom.js';
+import { navigateTo, parseHash } from './utils/router.js';
+import { renderAboutView, renderCollectionsView, renderVideosView } from './views/about-view.js';
+import { mountArchiveController, renderArchiveView } from './views/archive-view.js';
+import { renderHomeView } from './views/home-view.js';
+import { mountOpeningIntro, shouldShowOpeningIntro } from './views/opening-intro.js';
+import { mountPeopleController, renderPeopleView } from './views/people-view.js';
 
-const bookIcon = '<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M14 6c-3-2-7-2-11-1v17c4-1 8-1 11 1m0-17c3-2 7-2 11-1v17c-4-1-8-1-11 1V6Z" stroke="currentColor" stroke-width="1.2"/></svg>';
-const arrow = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h15m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.3"/></svg>';
-document.querySelector('#app').innerHTML = `
-<div class="loading" id="loading"><p>WELCOME TO XII IPS</p><span></span></div>
-<div id="experience" class="experience">
-  <header class="site-header"><button class="brand" aria-label="Kembali ke sampul">${bookIcon}<span>XII IPS<small>THE MEMORY ARCHIVE</small></span></button><span class="header-edition">VOLUME XII <i>✧</i> A STORY TO KEEP</span></header>
-  <main class="main-experience" aria-label="Yearbook 3D di atas meja">
-    <div class="stage-wrap"><div id="stage" class="stage"></div></div>
-    <section class="hero" aria-labelledby="hero-title"><p class="eyebrow" id="hero-year">THE CLASS OF 2025 / 2026 / 2027</p><h1 id="hero-title">A place for<br><em>all our yesterdays.</em></h1><p class="hero-description">Di antara lembar yang menua,<br>cerita kita tetap tinggal.</p><button class="primary-button" data-open-book>Buka buku kenangan ${arrow}</button><p class="hero-caption">Our memories, our story.</p></section>
-    <div class="reading-toolbar" hidden><div class="zoom-tools" role="group" aria-label="Ukuran buku"><button id="zoom-out" class="tool-button" aria-label="Perkecil buku">−</button><span id="zoom-level">100%</span><button id="zoom-in" class="tool-button" aria-label="Perbesar buku">+</button><button id="reset-view" class="text-button" aria-label="Atur ulang posisi buku">Atur ulang</button></div><button id="close-book" class="text-button">Tutup buku <span aria-hidden="true">×</span></button></div>
-    <div class="page-actions" hidden><button id="write-letter" class="primary-button" hidden>Tulis pesan ${arrow}</button><button id="view-letters" class="text-button" hidden>Lihat surat yang diterima</button></div>
-    <nav class="book-navigation" aria-label="Navigasi halaman" hidden><button id="prev" class="round-button" aria-label="Halaman sebelumnya">${arrow}</button><div class="page-indicator"><span id="page-number" aria-live="polite">02 — 03</span><div class="page-dots" aria-hidden="true">${[2,4,6,8,10,12].map(p=>`<span data-progress="${p}"></span>`).join('')}</div></div><button id="next" class="round-button" aria-label="Halaman berikutnya">${arrow}</button></nav>
-    <p class="interaction-hint" id="interaction-hint">KLIK SAMPUL UNTUK MEMBUKA</p>
-    <button id="mobile-open-book" class="primary-button" data-open-book>Buka buku kenangan ${arrow}</button>
-    <div id="connection-status" class="connection-status" role="status" hidden><p id="connection-message"></p><button id="retry-connection" type="button">Coba lagi</button></div>
-    <div id="fallback-note" class="fallback-note" role="status" hidden><p id="fallback-message"></p><button id="retry-3d" class="primary-button">Muat ulang 3D</button></div>
-  </main>
-  <footer class="site-footer"><a href="#admin" id="admin-link" hidden>ADMIN</a><span class="footer-signature">32 stories. <em>One place to remember.</em></span><div class="utility"><button id="audio" class="icon-button" aria-label="Aktifkan audio" title="Audio"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 5-6 5H3v4h3l6 5V5Zm4 4 5 6m0-6-5 6" stroke="currentColor" stroke-width="1.3"/></svg></button><button id="fullscreen" class="icon-button" aria-label="Layar penuh" title="Layar penuh"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5" stroke="currentColor" stroke-width="1.3"/></svg></button></div></footer>
-  <div id="notification" class="notification" role="status" hidden></div>
-</div>
-<div id="admin-root" hidden></div>
-<dialog id="letter-dialog" class="letter-dialog"><button class="dialog-close" data-dialog-close aria-label="Tutup">×</button><p class="eyebrow">A LETTER WITHOUT A NAME</p><h2>Some words<br>are worth <em>keeping.</em></h2><p class="dialog-description">Untuk teman yang membuat cerita ini berarti.</p><form id="letter-form"><label for="recipient">Surat ini untuk</label><select id="recipient" name="recipientId" required></select><label for="letter-body">Yang ingin kamu sampaikan</label><textarea id="letter-body" name="body" rows="5" minlength="3" maxlength="1000" placeholder="Terima kasih sudah menjadi bagian dari cerita ini…" required></textarea><div class="letter-count"><span>Tanpa nama. Dengan sepenuh hati.</span><span id="letter-counter">0 / 1000</span></div><input class="honeypot" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="primary-button" type="submit">Kirim surat ${arrow}</button><p class="moderation-note">Pesan ditinjau admin sebelum tampil. Hindari membagikan informasi pribadi.</p><p id="letter-result" role="status"></p></form></dialog>
-<dialog id="letters-dialog" class="letters-dialog"><button class="dialog-close" data-dialog-close aria-label="Tutup surat">×</button><p class="eyebrow">LETTERS TO REMEMBER</p><h2>Kata-kata yang tinggal.</h2><div id="approved-letters"></div></dialog>
-<dialog id="photo-dialog" class="photo-dialog"><button class="dialog-close" data-dialog-close aria-label="Tutup foto">×</button><img id="full-photo" alt="Foto kenangan yang diperbesar"><p id="photo-caption"></p></dialog>`;
+const NAV_ITEMS = [
+  ['home', 'Home'],
+  ['collections', 'Collections'],
+  ['archive', 'Archive'],
+  ['videos', 'Videos'],
+  ['people', 'Our People'],
+  ['about', 'About'],
+];
 
-const $ = selector => document.querySelector(selector), experience = $('#experience');
-let content, textures, book, audio, messages = [], offline = false, failed3D = false, isOpen = false, activePage = 2, adminCleanup, reconnecting = false;
-let renderMode = 'webgl', recoveringRenderer, renderFailure;
-const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
-let notificationTimer;
-function notify(message) { $('#notification').textContent = message; $('#notification').hidden = false; clearTimeout(notificationTimer); notificationTimer = setTimeout(()=>$('#notification').hidden=true,5000); }
-async function request(path,options={}) {
+const appRoot = document.querySelector('#app');
+appRoot.innerHTML = `
+  <div class="af-film-grain" aria-hidden="true"></div>
+  <div id="intro-root" hidden></div>
+
+  <div id="site-shell" class="af-shell">
+    <div id="connection-banner" class="af-connection-banner" role="status" hidden>
+      <span id="connection-text"></span>
+      <button type="button" class="af-chip" id="retry-connection">Hubungkan ulang</button>
+    </div>
+
+    <header class="af-header">
+      <div class="af-container af-header-inner">
+        <a href="#home" class="af-brand" aria-label="XII After the Frame — Beranda">
+          <span class="af-brand-mark" aria-hidden="true">XII</span>
+          <span class="af-brand-text">
+            <strong id="brand-title">AFTER THE FRAME</strong>
+            <small id="brand-sub">XII IPS · LIVING ARCHIVE</small>
+          </span>
+        </a>
+
+        <nav class="af-nav" id="primary-nav" aria-label="Navigasi utama">
+          ${NAV_ITEMS.map(([key, label]) => `<a href="#${key}" class="af-nav-link" data-nav-link="${key}">${label}</a>`).join('')}
+        </nav>
+
+        <div class="af-header-tools">
+          <button type="button" class="af-icon-btn" id="audio-toggle" aria-label="Aktifkan audio" title="Audio">
+            ${ICONS.soundOff}
+          </button>
+          <a href="#admin" class="af-link-pill" id="admin-nav-link">Admin</a>
+          <button
+            type="button"
+            class="af-icon-btn af-menu-toggle"
+            id="mobile-menu-btn"
+            aria-label="Buka menu navigasi"
+            aria-expanded="false"
+            aria-controls="primary-nav"
+          >
+            ${ICONS.menu}
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" tabindex="-1"></main>
+
+    <footer class="af-footer">
+      <div class="af-container af-footer-inner">
+        <div>
+          <strong id="footer-brand">XII IPS — AFTER THE FRAME</strong>
+          <span class="af-mono" id="footer-year"> · 2025/2026/2027</span>
+        </div>
+        <div class="af-footer-links">
+          <a href="#archive">Archive</a>
+          <a href="#videos">Memory Cinema</a>
+          <a href="#people">32 Anggota</a>
+          <a href="#about">Privacy & Integrity</a>
+          <a href="#admin">Admin Studio</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <div id="admin-root" hidden></div>
+  <dialog id="detail-dialog" class="af-dialog af-detail-dialog" aria-label="Detail dokumentasi kenangan"></dialog>
+  <dialog id="lightbox-dialog" class="af-dialog af-lightbox-dialog" aria-label="Penampil foto layar penuh"></dialog>
+  <dialog id="compose-dialog" class="af-dialog af-compose-dialog" aria-labelledby="compose-title">
+    <div class="af-compose-shell">
+      <div class="af-section-head">
+        <div>
+          <span class="af-kicker">ANONYMOUS MESSAGE</span>
+          <h2 id="compose-title" class="af-serif">Tulis Surat Tanpa Nama</h2>
+        </div>
+        <button type="button" class="af-icon-btn" data-close-compose aria-label="Tutup dialog surat">${ICONS.close}</button>
+      </div>
+      <form id="compose-form" class="af-compose-form">
+        <div class="af-field">
+          <label for="compose-recipient">Penerima (32 Anggota Resmi)</label>
+          <select id="compose-recipient" name="recipientId" required></select>
+        </div>
+        <div class="af-field">
+          <label for="compose-body">Isi Pesan (3–1000 karakter, tanpa tautan/HTML)</label>
+          <textarea id="compose-body" name="body" rows="5" minlength="3" maxlength="1000" placeholder="Tuliskan pesan baik yang ingin kamu simpan untuknya…" required></textarea>
+          <small class="af-mono" id="compose-counter">0 / 1000</small>
+        </div>
+        <input class="af-honeypot" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <p class="af-muted-note">Pesan ditinjau moderator sebelum tampil. Jangan menyertakan nomor telepon, alamat, atau data pribadi sensitif.</p>
+        <p id="compose-status" class="af-mono" role="status" aria-live="polite"></p>
+        <div class="af-hero-actions">
+          <button type="submit" class="af-btn af-btn--primary">Kirim Surat ${ICONS.arrowRight}</button>
+          <button type="button" class="af-btn af-btn--ghost" data-close-compose>Batal</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+  <div id="toast" class="af-toast" role="status" aria-live="polite" hidden></div>
+`;
+
+const $ = (sel) => document.querySelector(sel);
+const siteShell = $('#site-shell');
+const mainEl = $('#main-content');
+const adminRoot = $('#admin-root');
+const navEl = $('#primary-nav');
+const menuBtn = $('#mobile-menu-btn');
+
+let content = publicContent(normalizeContent(createSeed()));
+let memories = [];
+let messages = [];
+let offline = false;
+let currentView = '';
+let pendingPersonFilter = 0;
+let viewCleanup = () => {};
+let webglStage = null;
+let adminSession = null;
+let introCleanup = null;
+let toastTimer = 0;
+let reconnecting = false;
+
+const motion = new AdaptiveMotionController(content.settings);
+const audio = new AudioManager(content.settings);
+const lightbox = createLightboxController($('#lightbox-dialog'));
+
+const detail = createMemoryDetailController({
+  dialog: $('#detail-dialog'),
+  motion,
+  audio,
+  onZoomPhoto: (memory, opener) => lightbox.openSingle(memory, opener),
+  onFilterPerson: (personId) => {
+    pendingPersonFilter = personId;
+    navigateTo('#archive');
+  },
+  onCloseRoute: () => {
+    if (window.location.hash.startsWith('#memory/')) {
+      history.replaceState(null, '', `#${currentView || 'archive'}`);
+    }
+  },
+});
+
+const unbindDepth = bindInteractiveDepth(siteShell, motion);
+
+function showToast(text) {
+  const el = $('#toast');
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 4500);
+}
+
+async function apiRequest(path, options = {}) {
   let response;
-  try {response=await fetch(path,{...options,credentials:'same-origin',signal:options.signal||AbortSignal.timeout(12000),headers:{Accept:'application/json',...(options.body!==undefined&&!(options.body instanceof FormData)?{'Content-Type':'application/json'}:{}),...options.headers}});}
-  catch(error){throw new Error(error.name==='TimeoutError'?'Server terlalu lama merespons. Coba lagi.':'Koneksi ke server terputus. Periksa koneksi internet lalu coba lagi.');}
-  if(!response.headers.get('content-type')?.includes('application/json'))throw new Error('Layanan data belum tersedia. Coba hubungkan kembali ke server.');
-  const result=await response.json().catch(()=>{throw new Error('Respons server tidak dapat dibaca. Coba lagi.');});
-  if(!response.ok)throw new Error(result.error||'Permintaan gagal. Coba lagi.');return result;
+  try {
+    response = await fetch(path, {
+      ...options,
+      credentials: 'same-origin',
+      signal: options.signal || AbortSignal.timeout(12000),
+      headers: {
+        Accept: 'application/json',
+        ...(options.body !== undefined && !(options.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
+        ...options.headers,
+      },
+    });
+  } catch (err) {
+    throw new Error(err.name === 'TimeoutError' ? 'Server terlalu lama merespons.' : 'Koneksi ke server terputus.');
+  }
+  if (!response.headers.get('content-type')?.includes('application/json')) {
+    throw new Error('Layanan API belum terhubung.');
+  }
+  const body = await response.json().catch(() => {
+    throw new Error('Respons server tidak dapat dibaca.');
+  });
+  if (!response.ok) throw new Error(body.error || 'Permintaan gagal.');
+  return body;
 }
-async function fetchContent() {
-  const data=await request('/api/content');
-  if(!data||typeof data.cover?.title!=='string'||typeof data.cover?.year!=='string'||!data.settings||!Array.isArray(data.students)||!Array.isArray(data.pages))throw new Error('Konten server tidak valid. Coba lagi.');
-  return data;
+
+async function fetchPublicContent() {
+  const raw = await apiRequest('/api/content');
+  if (!raw || typeof raw.cover?.title !== 'string' || !Array.isArray(raw.students)) {
+    throw new Error('Format data konten tidak valid.');
+  }
+  return publicContent(normalizeContent(raw));
 }
-function setConnection(connected, initial=false) {
-  const wasOffline=offline;offline=!connected;$('#connection-status').hidden=connected;
-  if(!connected)$('#connection-message').textContent=initial?'Server belum terhubung. Konten awal ditampilkan.':'Koneksi server terputus. Pesan belum dapat dikirim.';
-  if(connected&&wasOffline)notify('Backend kembali terhubung.');
-}
-function applyBranding() {
-  document.title=`${content.cover.title} Memories — ${content.cover.tagline}`;
-  $('#hero-year').textContent=`THE CLASS OF ${content.cover.year.split('/').join(' / ')}`;
-  $('#audio').classList.toggle('active',!!audio?.enabled);$('#audio').setAttribute('aria-label',audio?.enabled?'Nonaktifkan audio':'Aktifkan audio');
-}
-function updatePage(page) {
-  activePage=page; const base=2+2*Math.floor((page-2)/2), mobile=book?.isMobile;
-  $('#page-number').textContent=mobile||base===12?`${String(page).padStart(2,'0')} / 12`:`${String(base).padStart(2,'0')} — ${String(base+1).padStart(2,'0')}`;
-  $('#prev').disabled=page===2;$('#next').disabled=mobile?page===12:base===12;
-  document.querySelectorAll('[data-progress]').forEach(el=>el.classList.toggle('active',Number(el.dataset.progress)===base));
-  const letters=mobile?page===11:base===10;
-  $('.page-actions').hidden=!isOpen||!letters;
-  $('#write-letter').hidden=!letters||!content.settings.messagesEnabled;$('#view-letters').hidden=!letters||!messages.length;
-}
-function updateState(state) {
-  const closed=['CLOSED_IDLE','INTRO','LOADING'].includes(state);isOpen=!closed;
-  experience.classList.toggle('book-open',isOpen);experience.classList.toggle('busy',!['READING','CLOSED_IDLE'].includes(state));
-  $('#admin-link').hidden=state!=='CLOSED_IDLE';$('.reading-toolbar').hidden=!isOpen;$('.book-navigation').hidden=!isOpen;
-  $('#close-book').disabled=state!=='READING';
-  $('#interaction-hint').textContent=isOpen?(book?.isMobile?'GESER UNTUK MEMBALIK · CUBIT UNTUK MEMPERBESAR':'GULIR UNTUK MEMBALIK · SHIFT + SERET UNTUK MENGGESER'):'KLIK SAMPUL UNTUK MEMBUKA';
-  updatePage(activePage);
-}
-async function openBook() { if(failed3D){notify('Muat ulang tampilan 3D terlebih dahulu.');return;}book?.pause(false);await book?.open(); }
-async function closeBook() { if(book?.state==='READING')await book.close(); }
-async function navigateAdjacent(page) {
-  if(!book||book.state!=='READING')return;
-  const step=book.isMobile?1:2,target=Number(page);
-  if(target===activePage)return;
-  if(Math.abs(target-activePage)>step)return;
-  await book.goTo(target);
-}
-async function loadMessages() {
-  if(offline)return;
-  try{const data=await request('/api/messages');messages=data.messages||[];if(textures.setMessages(messages)&&book?.state==='READING')await book.refresh();updatePage(activePage);}catch{}
-}
-function compose() {
-  if(!content.settings.messagesEnabled){notify('Pengiriman pesan sedang dinonaktifkan.');return;}
-  $('#recipient').innerHTML='<option value="">Pilih seorang teman</option>'+content.students.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
-  $('#letter-result').textContent='';$('#letter-dialog').showModal();
-}
-function showLetters() {
-  $('#approved-letters').innerHTML=messages.map(m=>`<blockquote><small>UNTUK ${esc(m.recipientName)}</small><p>${esc(m.body)}</p><footer>— seseorang dari cerita ini</footer></blockquote>`).join('');$('#letters-dialog').showModal();
-}
-document.addEventListener('click',async e=>{
-  const button=e.target.closest('button');if(!button)return;
-  if(button.matches('[data-open-book]'))await openBook();
-  if(button.matches('[data-dialog-close]'))button.closest('dialog').close();
-});
-$('.brand').addEventListener('click',closeBook);$('#close-book').addEventListener('click',closeBook);
-$('#prev').addEventListener('click',()=>book?.previous());$('#next').addEventListener('click',()=>book?.next());
-$('#zoom-in').addEventListener('click',()=>book?.zoomBy(.25));$('#zoom-out').addEventListener('click',()=>book?.zoomBy(-.25));$('#reset-view').addEventListener('click',()=>book?.resetView());
-$('#write-letter').addEventListener('click',compose);$('#view-letters').addEventListener('click',showLetters);
-$('#retry-3d').addEventListener('click',()=>activateFallback());
-$('#retry-connection').addEventListener('click',()=>reloadContent(true));
-window.addEventListener('online',()=>reloadContent());
-motionPreference.addEventListener('change',e=>{if(book)book.reducedMotion=e.matches;});
-$('#audio').addEventListener('click',async()=>{const enabled=await audio.toggle();applyBranding();notify(enabled?(content.settings.audioUrl?'Audio aktif.':'Suara kertas aktif. Musik belum ditambahkan.'):'Audio nonaktif.');});
-$('#fullscreen').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{notify('Layar penuh tidak tersedia di browser ini.');}});
-document.addEventListener('keydown',e=>{
-  if(!$('#admin-root').hidden||document.querySelector('dialog[open]')||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
-  if(e.key==='ArrowRight'&&isOpen){e.preventDefault();book?.next();}if(e.key==='ArrowLeft'&&isOpen){e.preventDefault();book?.previous();}
-  if(e.key==='+'||e.key==='=')book?.zoomBy(.25);if(e.key==='-')book?.zoomBy(-.25);
-  if(e.key==='Escape'&&isOpen)closeBook();
-  if((e.key==='Enter'||e.key===' ')&&e.target===book?.canvas&&!isOpen){e.preventDefault();openBook();}
-});
-$('#letter-body').addEventListener('input',e=>$('#letter-counter').textContent=`${e.target.value.length} / 1000`);
-$('#letter-form').addEventListener('submit',async e=>{
-  e.preventDefault();const button=e.target.querySelector('[type=submit]');button.disabled=true;$('#letter-result').textContent='Mengirim surat…';
-  try{if(offline){await reloadContent(true);if(offline)throw new Error('Server belum terhubung. Surat belum dikirim; coba lagi setelah koneksi pulih.');}await request('/api/messages',{method:'POST',body:JSON.stringify({recipientId:Number($('#recipient').value),body:$('#letter-body').value,website:e.target.elements.website.value})});$('#letter-result').textContent='Surat tersimpan. Pesanmu menunggu persetujuan admin.';e.target.reset();$('#letter-counter').textContent='0 / 1000';}catch(error){$('#letter-result').textContent=error.message;}finally{button.disabled=false;}
-});
-async function reloadContent(force=false) {
-  if(reconnecting||!textures)return;if(!$('#admin-root').hidden&&!force)return;if(!force&&book&&!['READING','CLOSED_IDLE'].includes(book.state))return;
-  reconnecting=true;$('#retry-connection').disabled=true;$('#retry-connection').textContent='Menghubungkan…';
-  try{
-    let next;try{next=await fetchContent();}catch{setConnection(false);return;}
-    const wasOffline=offline;setConnection(true);
-    if(force||wasOffline||next.version!==content.version){content=next;textures.setContent(content);textures.setMessages(messages);await book?.refresh();book?.applySettings(content.settings);audio.updateSettings(content.settings);applyBranding();updatePage(activePage);if(!wasOffline)notify('Buku telah diperbarui.');}
-    if(wasOffline)await loadMessages();
-  }catch(error){notify(error.message);}finally{reconnecting=false;$('#retry-connection').disabled=false;$('#retry-connection').textContent='Coba lagi';}
-}
-async function route() {
-  if(location.hash==='#admin'){
-    book?.cancelDrag();book?.pause(true);experience.hidden=true;$('#admin-root').hidden=false;
-    const{mountAdmin}=await import('./admin.js');adminCleanup=await mountAdmin($('#admin-root'),{onExit:()=>{location.hash='';},onSaved:()=>reloadContent(true)});
-  }else{
-    if(adminCleanup?.hasUnsavedChanges&&!adminCleanup.canLeave()){history.replaceState(null,'','#admin');return;}
-    adminCleanup?.dispose?.();adminCleanup=null;$('#admin-root').hidden=true;experience.hidden=false;book?.pause(false);book?.resize();
+
+async function fetchApprovedMessages() {
+  try {
+    const res = await apiRequest('/api/messages');
+    messages = Array.isArray(res.messages) ? res.messages : [];
+  } catch {
+    /* keep existing messages */
   }
 }
-window.addEventListener('hashchange',route);
-function fail3D(message) {
-  failed3D=true;$('#fallback-message').textContent=message;$('#fallback-note').hidden=false;$('#retry-3d').hidden=false;
-  $('#admin-link').hidden=false;$('#interaction-hint').textContent='COBA MUAT ULANG BUKU';
+
+function setConnectionBanner(connected, initial = false) {
+  const wasOffline = offline;
+  offline = !connected;
+  const banner = $('#connection-banner');
+  banner.hidden = connected;
+  if (!connected) {
+    $('#connection-text').textContent = initial
+      ? 'Mode arsip lokal: server belum terhubung, menampilkan struktur resmi XII IPS.'
+      : 'Koneksi server terputus sementara.';
+  } else if (wasOffline) {
+    showToast('Koneksi server kembali aktif.');
+  }
 }
-function rigOptions() {
-  return {quality:window.innerWidth<760?'lite':content.settings.quality,reducedMotion:motionPreference.matches,onState:updateState,onPage:updatePage,onTurn:()=>audio.rustle(),onAction:(page,uv)=>{
-    if(!uv)return;const x=uv.x,y=1-uv.y;
-    const hit=textures.photoHotspots?.get(page)?.find(p=>x>=p.x&&x<=p.x+p.width&&y>=p.y&&y<=p.y+p.height);
-    if(hit&&safeImageURL(hit.url)){$('#full-photo').src=hit.url;$('#photo-caption').textContent=hit.caption||'';$('#photo-dialog').showModal();return;}
-    if(page===11&&y>.80)compose();if(page===12&&y>.83&&y<.92)closeBook();
-  },onFailure:message=>{activateFallback(message);}};
+
+function syncBranding() {
+  const expTitle = content.experience?.title || 'AFTER THE FRAME';
+  const cls = content.cover?.title || 'XII IPS';
+  document.title = `${cls} — ${expTitle} · ${content.experience?.subtitle || 'The Infinite Memory Experience'}`;
+  $('#brand-title').textContent = expTitle;
+  $('#brand-sub').textContent = `${cls} · ${content.cover?.year || '2025/2026/2027'}`;
+  $('#footer-brand').textContent = `${cls} — ${expTitle}`;
+  $('#footer-year').textContent = ` · ${content.cover?.year || '2025/2026/2027'}`;
+
+  const audioBtn = $('#audio-toggle');
+  audioBtn.hidden = content.settings?.audioEnabled === false;
+  audioBtn.classList.toggle('is-active', audio.enabled);
+  audioBtn.innerHTML = audio.enabled ? ICONS.soundOn : ICONS.soundOff;
+  audioBtn.setAttribute('aria-label', audio.enabled ? 'Nonaktifkan audio' : 'Aktifkan audio');
 }
-async function activateFallback(cause) {
-  if(recoveringRenderer)return recoveringRenderer;
-  const previous=book, previousPage=activePage, wasOpen=isOpen;
-  recoveringRenderer=(async()=>{
-    renderFailure=cause||renderFailure;failed3D=false;$('#fallback-note').hidden=true;
-    previous?.dispose();book=undefined;
-    try{
-      const {CSSBookRig}=await import('./CSSBookRig.js');
-      book=new CSSBookRig($('#stage'),textures,rigOptions());renderMode='css-3d';
-      await book.init();book.applySettings(content.settings);
-      if(wasOpen){await book.open();if(previousPage>2)await book.goTo(previousPage);}
-      book.pause(!$('#admin-root').hidden);
-      document.documentElement.dataset.bookRenderer=renderMode;
-    }catch(error){book?.dispose();book=undefined;fail3D('Buku belum dapat ditampilkan. Coba muat ulang buku atau buka di browser lain.');console.warn('Book renderer:',error.message);}
-  })();
-  try{await recoveringRenderer;}finally{recoveringRenderer=undefined;}
+
+function teardownCurrentView() {
+  viewCleanup?.();
+  viewCleanup = () => {};
+  webglStage?.dispose();
+  webglStage = null;
 }
-async function start(){
-  const startedAt=performance.now();
-  try{content=await fetchContent();setConnection(true);}catch{content=createSeed();setConnection(false,true);}
-  await document.fonts.ready;textures=new PageTextureRenderer(content,{resolution:window.innerWidth<760?768:1536,anisotropy:window.innerWidth<760?1:8,imageCacheLimit:window.innerWidth<760?6:24});audio=new AudioManager(content.settings);applyBranding();
-  try{
-    book=new BookRig($('#stage'),textures,rigOptions());
-    book.applySettings(content.settings);await book.init();
-    document.documentElement.dataset.bookRenderer=renderMode;
-  }catch(error){await activateFallback(error.message);}
-  updatePage(2);$('#loading').classList.add('done');await loadMessages();await route();
-  const startupMs=performance.now()-startedAt;
-  window.__YEARBOOK__={get state(){return book?.state||'UNAVAILABLE';},get page(){return activePage;},get content(){return content;},get rig(){return book;},open:openBook,close:closeBook,next:()=>book?.next(),previous:()=>book?.previous(),goTo:navigateAdjacent,metrics:()=>({renderer:renderMode,...book?.metrics(),startupMs:+startupMs.toFixed(0),renderFailure})};
-  document.documentElement.dataset.ready='true';
+
+function closeMobileMenu() {
+  navEl.classList.remove('is-open');
+  menuBtn.setAttribute('aria-expanded', 'false');
 }
-start().catch(error=>{$('#loading').classList.add('done');notify(error.message);});
-let contentRefreshAt=Date.now();
-const statusInterval=setInterval(()=>{if(document.hidden)return;if(book)$('#zoom-level').textContent=`${Math.round(book.view.zoom*100)}%`;if(Date.now()-contentRefreshAt>30000){contentRefreshAt=Date.now();reloadContent();loadMessages();}},250);
-window.addEventListener('pagehide',e=>{if(e.persisted){book?.pause(true);return;}clearInterval(statusInterval);book?.dispose();textures?.dispose();audio?.dispose();});
-window.addEventListener('pageshow',e=>{if(e.persisted)book?.pause(false);});
+
+function renderActiveView(view, param = '', { preserveScroll = false } = {}) {
+  teardownCurrentView();
+  currentView = view;
+
+  document.querySelectorAll('[data-nav-link]').forEach((link) => {
+    const active = link.dataset.navLink === view;
+    link.classList.toggle('is-active', active);
+    if (active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+
+  const cleanups = [];
+
+  if (view === 'home') {
+    mainEl.innerHTML = renderHomeView({ content, memories, messages });
+    const canvas = mainEl.querySelector('[data-hero-webgl]');
+    if (canvas) {
+      webglStage = mountHeroWebGLStage(canvas, {
+        motion,
+        particles: content.settings?.particles !== false,
+      });
+    }
+    cleanups.push(mountCollectionRails(mainEl, motion));
+  } else if (view === 'collections') {
+    mainEl.innerHTML = renderCollectionsView({ memories });
+    cleanups.push(mountCollectionRails(mainEl, motion));
+  } else if (view === 'archive') {
+    const initialCat = param || 'all';
+    const initialPerson = pendingPersonFilter;
+    pendingPersonFilter = 0;
+    mainEl.innerHTML = renderArchiveView({
+      content,
+      memories,
+      initialCategory: initialCat,
+      initialPersonId: initialPerson,
+    });
+    cleanups.push(
+      mountArchiveController(mainEl, {
+        content,
+        memories,
+        onOpenMemory: (id, rect, opener) => detail.open(id, { sourceRect: rect, opener, updateHash: true }),
+      }),
+    );
+  } else if (view === 'videos') {
+    mainEl.innerHTML = renderVideosView({ content, memories });
+    cleanups.push(mountMemoryCinema(mainEl, { content, memories }));
+  } else if (view === 'people') {
+    mainEl.innerHTML = renderPeopleView({ content, memories, messages });
+    cleanups.push(mountPeopleController(mainEl, { content, memories }));
+  } else if (view === 'about') {
+    mainEl.innerHTML = renderAboutView({ content, memories, messages });
+  }
+
+  cleanups.push(mountScrollChoreography(mainEl, motion));
+  viewCleanup = () => cleanups.forEach((fn) => fn?.());
+
+  if (!preserveScroll) window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+async function handleRoute({ preserveScroll = false } = {}) {
+  closeMobileMenu();
+  const { view, param } = parseHash();
+
+  if (view === 'admin') {
+    detail.close();
+    teardownCurrentView();
+    siteShell.hidden = true;
+    adminRoot.hidden = false;
+    if (!adminSession) {
+      const { mountAdmin } = await import('./admin.js');
+      adminSession = await mountAdmin(adminRoot, {
+        onExit: () => navigateTo('#home'),
+        onSaved: async () => {
+          await reloadPublicData(true);
+        },
+      });
+    }
+    return;
+  }
+
+  if (adminSession) {
+    if (adminSession.hasUnsavedChanges && !adminSession.canLeave()) {
+      history.replaceState(null, '', '#admin');
+      return;
+    }
+    adminSession.dispose?.();
+    adminSession = null;
+    adminRoot.hidden = true;
+    siteShell.hidden = false;
+  }
+
+  if (view === 'memory') {
+    if (!currentView) renderActiveView('archive', '', { preserveScroll: true });
+    const opened = detail.open(param, { updateHash: false });
+    if (!opened) {
+      showToast('Dokumentasi tidak ditemukan.');
+      navigateTo('#archive');
+    }
+    return;
+  }
+
+  if (detail.isOpen) detail.close();
+  renderActiveView(view, param, { preserveScroll });
+}
+
+function openComposeDialog(preselectedStudentId = 0, opener = document.activeElement) {
+  if (content.settings?.messagesEnabled === false) {
+    showToast('Pengiriman pesan sedang dinonaktifkan.');
+    return;
+  }
+  const select = $('#compose-recipient');
+  select.innerHTML =
+    '<option value="">Pilih anggota kelas…</option>' +
+    (content.students || [])
+      .map(
+        (s) =>
+          `<option value="${s.id}" ${Number(preselectedStudentId) === Number(s.id) ? 'selected' : ''}>${String(s.id).padStart(2, '0')} · ${esc(s.name)}</option>`,
+      )
+      .join('');
+  $('#compose-status').textContent = '';
+  openManagedDialog($('#compose-dialog'), opener);
+}
+
+async function reloadPublicData(force = false) {
+  if (reconnecting) return;
+  reconnecting = true;
+  const retryBtn = $('#retry-connection');
+  if (retryBtn) retryBtn.disabled = true;
+  try {
+    const next = await fetchPublicContent();
+    setConnectionBanner(true);
+    const changed = force || next.version !== content.version;
+    content = next;
+    memories = selectMemories(content);
+    await fetchApprovedMessages();
+    motion.updateSettings(content.settings);
+    audio.updateSettings(content.settings);
+    detail.setData(memories, content.students);
+    syncBranding();
+    if (changed && adminRoot.hidden) {
+      const parsed = parseHash();
+      if (parsed.view !== 'memory' && parsed.view !== 'admin') {
+        renderActiveView(parsed.view, parsed.param, { preserveScroll: true });
+      }
+    }
+  } catch {
+    setConnectionBanner(false);
+  } finally {
+    reconnecting = false;
+    if (retryBtn) retryBtn.disabled = false;
+  }
+}
+
+// Delegated interactions across all public views
+siteShell.addEventListener('click', (event) => {
+  const memBtn = event.target.closest('[data-open-memory]');
+  if (memBtn) {
+    const mediaBox = memBtn.querySelector('.af-card-media');
+    detail.open(memBtn.dataset.openMemory, {
+      sourceRect: mediaBox?.getBoundingClientRect() || null,
+      opener: memBtn,
+      updateHash: true,
+    });
+    return;
+  }
+
+  const wallBtn = event.target.closest('[data-open-wall-lightbox]');
+  if (wallBtn) {
+    const visuals = memories.filter((m) => safeImageURL(m.photo || m.thumb));
+    lightbox.openGallery(visuals, Number(wallBtn.dataset.openWallLightbox) || 0, wallBtn);
+    return;
+  }
+
+  const singleZoom = event.target.closest('[data-zoom-single]');
+  if (singleZoom) {
+    lightbox.openSingle(
+      {
+        url: singleZoom.dataset.zoomSingle,
+        title: singleZoom.dataset.zoomTitle || '',
+        caption: singleZoom.dataset.zoomCaption || '',
+      },
+      singleZoom,
+    );
+    return;
+  }
+
+  const composeBtn = event.target.closest('[data-open-compose]');
+  if (composeBtn) {
+    openComposeDialog(Number(composeBtn.dataset.openCompose) || 0, composeBtn);
+    return;
+  }
+
+  const personJump = event.target.closest('[data-filter-person-jump]');
+  if (personJump) {
+    event.preventDefault();
+    pendingPersonFilter = Number(personJump.dataset.filterPersonJump) || 0;
+    navigateTo('#archive');
+    return;
+  }
+
+  if (event.target.closest('[data-scroll-top]')) {
+    window.scrollTo({ top: 0, behavior: motion.tier === 'reduced' ? 'auto' : 'smooth' });
+  }
+});
+
+menuBtn.addEventListener('click', () => {
+  const open = navEl.classList.toggle('is-open');
+  menuBtn.setAttribute('aria-expanded', String(open));
+});
+
+navEl.addEventListener('click', (e) => {
+  if (e.target.closest('[data-nav-link]')) closeMobileMenu();
+});
+
+$('#audio-toggle').addEventListener('click', async () => {
+  const active = await audio.toggle();
+  syncBranding();
+  showToast(
+    active
+      ? content.settings?.audioUrl
+        ? 'Musik latar diaktifkan.'
+        : 'Efek suara proyektor aktif.'
+      : 'Audio dinonaktifkan.',
+  );
+});
+
+$('#retry-connection').addEventListener('click', () => reloadPublicData(true));
+window.addEventListener('online', () => reloadPublicData(true));
+window.addEventListener('hashchange', () => handleRoute());
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && navEl.classList.contains('is-open')) {
+    closeMobileMenu();
+    menuBtn.focus();
+  }
+});
+
+// Compose Letter Form
+$('#compose-dialog').addEventListener('click', (e) => {
+  if (e.target === $('#compose-dialog') || e.target.closest('[data-close-compose]')) {
+    $('#compose-dialog').close();
+  }
+});
+
+$('#compose-body').addEventListener('input', (e) => {
+  $('#compose-counter').textContent = `${e.target.value.length} / 1000`;
+});
+
+$('#compose-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  const statusEl = $('#compose-status');
+  submitBtn.disabled = true;
+  statusEl.textContent = 'Mengirim pesan…';
+  try {
+    await apiRequest('/api/messages', {
+      method: 'POST',
+      body: JSON.stringify({
+        recipientId: Number($('#compose-recipient').value),
+        body: $('#compose-body').value,
+        website: e.target.elements.website.value,
+      }),
+    });
+    statusEl.textContent = 'Surat tersimpan dan menunggu persetujuan moderator.';
+    e.target.reset();
+    $('#compose-counter').textContent = '0 / 1000';
+    showToast('Surat berhasil dikirim untuk moderasi.');
+  } catch (err) {
+    statusEl.textContent = err.message;
+  } finally {
+    submitBtn.disabled = false;
+  }
+});
+
+motion.onChange(() => {
+  if (adminRoot.hidden && currentView) {
+    renderActiveView(currentView, '', { preserveScroll: true });
+  }
+});
+
+async function bootstrap() {
+  const startedAt = performance.now();
+  const initialRoute = parseHash();
+
+  try {
+    content = await fetchPublicContent();
+    setConnectionBanner(true, true);
+  } catch {
+    content = publicContent(normalizeContent(createSeed()));
+    setConnectionBanner(false, true);
+  }
+
+  memories = selectMemories(content);
+  motion.updateSettings(content.settings);
+  audio.updateSettings(content.settings);
+  detail.setData(memories, content.students);
+  syncBranding();
+
+  await fetchApprovedMessages();
+
+  if (shouldShowOpeningIntro(content, motion, initialRoute)) {
+    introCleanup = mountOpeningIntro($('#intro-root'), {
+      content,
+      onComplete: () => { introCleanup = null; },
+    });
+  }
+
+  await handleRoute();
+
+  const startupMs = Math.round(performance.now() - startedAt);
+  window.__AFTERFRAME__ = {
+    get view() { return parseHash().view; },
+    get content() { return content; },
+    get memories() { return memories; },
+    get motionTier() { return motion.tier; },
+    navigate: navigateTo,
+    openMemory: (id) => detail.open(id, { updateHash: true }),
+    metrics: () => ({
+      startupMs,
+      motionTier: motion.tier,
+      memoriesCount: memories.length,
+      studentsCount: content.students?.length || 0,
+      webgl: document.querySelector('[data-hero-stage]')?.getAttribute('data-webgl') || 'inactive',
+    }),
+  };
+  document.documentElement.dataset.ready = 'true';
+}
+
+bootstrap().catch((err) => {
+  document.documentElement.dataset.ready = 'true';
+  showToast(err.message);
+});
+
+window.addEventListener('pagehide', (e) => {
+  if (e.persisted) return;
+  introCleanup?.();
+  teardownCurrentView();
+  unbindDepth();
+  motion.dispose();
+  audio.dispose();
+  adminSession?.dispose?.();
+});

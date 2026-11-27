@@ -9,18 +9,15 @@ import { fileURLToPath } from 'node:url';
 import { openDatabase, checkPassword, changeAdminAccount } from './database.js';
 import { InputError, validateContent, validateMessage, validateBackup } from './validation.js';
 import { parsePublicOrigins } from './origins.js';
+import { normalizeContent, publicContent } from './content-model.js';
+import { inspectAudio, inspectVideo } from './media-types.js';
 
 const projectDir = fileURLToPath(new URL('../', import.meta.url));
 const twelveMB = 12 * 1024 * 1024;
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 
-function audioType(buffer) {
-  if (buffer.length < 12) return null;
-  if (buffer.subarray(0, 4).toString() === 'RIFF' && buffer.subarray(8, 12).toString() === 'WAVE') return { extension: 'wav', mime: 'audio/wav' };
-  if (buffer.subarray(0, 4).toString() === 'OggS') return { extension: 'ogg', mime: 'audio/ogg' };
-  if (buffer.subarray(0, 3).toString() === 'ID3' || (buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0)) return { extension: 'mp3', mime: 'audio/mpeg' };
-  return null;
-}
+const audioType = (buffer) => inspectAudio(buffer);
+const mediaMime = { webp: 'image/webp', mp4: 'video/mp4', webm: 'video/webm' };
 
 export function createApp({ dataDir = process.env.DATA_DIR || join(projectDir, 'data'), production = process.env.NODE_ENV === 'production', secureCookies = process.env.SECURE_COOKIES !== 'false' && (production || process.env.SECURE_COOKIES === 'true'), publicOrigins = process.env.PUBLIC_ORIGINS || '', loginLimit = 5, messageLimit = 5, now = () => Date.now() } = {}) {
   const allowedOrigins = parsePublicOrigins(publicOrigins);
@@ -32,7 +29,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || join(projectDir, '
   app.disable('x-powered-by');
   if (process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
   const ipSalt = db.prepare("SELECT value FROM metadata WHERE key = 'ip-salt'").get().value;
-  const loadContent = () => JSON.parse(db.prepare('SELECT json FROM content WHERE id=1').get().json);
+  const loadContent = () => normalizeContent(JSON.parse(db.prepare('SELECT json FROM content WHERE id=1').get().json));
   const ipKey = (req) => createHmac('sha256', ipSalt).update(req.ip || 'unknown').digest('hex');
   const secure = (req) => secureCookies || req.secure;
   const cookie = (req, value, expiry) => `yearbook_session=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${expiry}${secure(req) ? '; Secure' : ''}`;
@@ -78,7 +75,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || join(projectDir, '
   }
 
   app.get('/api/health', (req, res) => res.json({ status: 'ok', storage: 'sqlite' }));
-  app.get('/api/content', (req, res) => res.json(loadContent()));
+  app.get('/api/content', (req, res) => res.json(publicContent(loadContent())));
   app.get('/api/auth/session', authenticated, (req, res) => res.json({ username: req.adminSession.username, csrfToken: req.adminSession.csrf_token }));
   app.post('/api/auth/login', async (req, res) => {
     rateLimit(req, 'login', loginLimit, 15 * 60 * 1000);
@@ -158,10 +155,10 @@ export function createApp({ dataDir = process.env.DATA_DIR || join(projectDir, '
   });
 
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: twelveMB, files: 1, fields: 2 }, fileFilter(req, file, cb) {
-    cb(null, ['image/jpeg', 'image/png', 'image/webp', 'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'application/ogg'].includes(file.mimetype));
+    cb(null, ['image/jpeg', 'image/png', 'image/webp', 'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'application/ogg', 'video/mp4', 'video/webm'].includes(file.mimetype));
   } });
   app.post('/api/admin/upload', upload.single('file'), async (req, res) => {
-    if (!req.file) throw new InputError('Pilih JPEG, PNG, WebP, MP3, WAV, atau OGG (maksimal 12 MB).');
+    if (!req.file) throw new InputError('Pilih JPEG, PNG, WebP, MP4, WebM, MP3, WAV, atau OGG (maksimal 12 MB).');
     let buffer, type;
     if (req.file.mimetype.startsWith('image/')) {
       try {
@@ -171,6 +168,10 @@ export function createApp({ dataDir = process.env.DATA_DIR || join(projectDir, '
         buffer = await image.rotate().resize({ width: 1800, height: 1800, fit: 'inside', withoutEnlargement: true }).webp({ quality: 84 }).toBuffer();
       } catch { throw new InputError('Gambar rusak, terlalu besar, atau format tidak didukung.'); }
       type = { extension: 'webp', mime: 'image/webp' };
+    } else if (req.file.mimetype.startsWith('video/')) {
+      type = inspectVideo(req.file.buffer);
+      if (!type) throw new InputError('Isi file video tidak valid. Gunakan MP4 (H.264) atau WebM.');
+      buffer = req.file.buffer;
     } else {
       type = audioType(req.file.buffer);
       if (!type) throw new InputError('Isi file audio tidak valid.');
@@ -197,7 +198,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || join(projectDir, '
   app.post('/api/admin/restore', async (req, res) => {
     const backup = validateBackup(req.body?.backup);
     const names = new Set(backup.assets.map((a) => a.name));
-    const urls = [backup.content.cover.image, backup.content.teacher.photo, backup.content.farewell.photo, backup.content.settings.audioUrl, ...backup.content.students.map((s) => s.photo), ...backup.content.memories.map((m) => m.photo), ...backup.content.pages.map((p) => p.photo)];
+    const urls = [backup.content.cover.image, backup.content.teacher.photo, backup.content.farewell.photo, backup.content.settings.audioUrl, ...backup.content.students.map((s) => s.photo), ...backup.content.memories.flatMap((m) => [m.photo, m.thumb, m.video]), ...backup.content.pages.map((p) => p.photo)];
     for (const url of urls.filter(Boolean)) if (!names.has(url.slice('/uploads/'.length))) throw new InputError('Backup tidak lengkap: aset yang dirujuk tidak ditemukan.');
     const validatedAssets = [];
     for (const asset of backup.assets) {
@@ -207,10 +208,12 @@ export function createApp({ dataDir = process.env.DATA_DIR || join(projectDir, '
           const metadata = await sharp(asset.buffer, { limitInputPixels: 32 * 1024 * 1024 }).metadata();
           if (metadata.format !== 'webp' || (metadata.pages ?? 1) > 1) throw new Error('invalid');
         } catch { throw new InputError('Gambar dalam backup tidak valid.'); }
+      } else if (['mp4', 'webm'].includes(extension)) {
+        if (inspectVideo(asset.buffer)?.extension !== extension) throw new InputError('Video dalam backup tidak valid.');
       } else if (audioType(asset.buffer)?.extension !== extension) throw new InputError('Audio dalam backup tidak valid.');
       const target = join(uploadsDir, asset.name);
       if (existsSync(target) && hash(await readFile(target)) !== hash(asset.buffer)) throw new InputError('Aset backup bertentangan dengan aset yang ada.', 409);
-      validatedAssets.push({ ...asset, mime: extension === 'webp' ? 'image/webp' : audioType(asset.buffer).mime, target });
+      validatedAssets.push({ ...asset, mime: mediaMime[extension] || audioType(asset.buffer).mime, target });
     }
     const newFiles = [];
     try {

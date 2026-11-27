@@ -1,0 +1,46 @@
+{
+  "suite": "afterframe-public-browser",
+  "results": [
+    {
+      "name": "Empty archive renders Editorial Architectural Monolith and skippable intro without stock photos",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "Hero WebGL2 stage handles context loss cleanly with CSS fallback",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "Populated homepage renders Featured Memory, Collections, and Memory Wall while hiding drafts",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "Memory Detail opens with metadata and restores focus on Escape",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "Archive search, reset, verified ISO timeline, and relationship graph work",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "Memory Cinema switches modes, toggles playback and captions without audio autoplay",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "Our People roster search and moderated anonymous letter submission work",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "prefers-reduced-motion switches Adaptive Motion Intelligence to reduced tier",
+      "status": "PASS",
+      "detail": ""
+    }
+  ],
+  "errors": []
+}

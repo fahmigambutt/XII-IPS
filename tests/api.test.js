@@ -40,15 +40,15 @@ test('API: exact class data, database persistence, auth, CSRF, CMS, moderation, 
   let messageId;
   let uploadedUrl;
   let backup;
-  await t.test('seeds all 32 official students in order and correct editorial pages', async () => {
+  await t.test('seeds all 32 official students in order and authentic empty archive', async () => {
     const result = await f.request('/api/content');
     assert.equal(result.status, 200);
     content = result.body;
     assert.deepEqual(content.students.map((s) => s.name), officialNames);
     assert.deepEqual(content.students.map((s) => s.id), Array.from({ length: 32 }, (_, i) => i + 1));
     assert.equal(content.teacher.name, 'Perdini Adma Sari, S.Pd.');
-    assert.deepEqual(content.pages.map((p) => p.id), Array.from({ length: 11 }, (_, i) => i + 2));
-    for (const page of [4, 5, 6]) assert.equal(content.memories.filter((m) => m.page === page).length, 3);
+    assert.equal(content.experience.title, 'AFTER THE FRAME');
+    assert.deepEqual(content.memories, []);
   });
   await t.test('protects every admin route and rejects cross-origin login', async () => {
     for (const [path, method] of [['/api/admin/content', 'GET'], ['/api/admin/content', 'PUT'], ['/api/admin/messages', 'GET'], ['/api/admin/upload', 'POST'], ['/api/admin/backup', 'GET'], ['/api/admin/restore', 'POST']]) {
@@ -121,6 +121,31 @@ test('API: exact class data, database persistence, auth, CSRF, CMS, moderation, 
     assert.equal((await f.request('/api/admin/upload', { method: 'POST', ...auth, body: fake, raw: true })).status, 400);
     const svg = new FormData(); svg.set('file', new Blob(['<svg/>'], { type: 'image/svg+xml' }), 'file.svg');
     assert.equal((await f.request('/api/admin/upload', { method: 'POST', ...auth, body: svg, raw: true })).status, 400);
+
+    // Valid MP4 header upload + disguised invalid MP4 rejection
+    const mp4Bytes = Buffer.from([
+      0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70,
+      0x69, 0x73, 0x6f, 0x6d, 0x00, 0x00, 0x02, 0x00,
+      0x69, 0x73, 0x6f, 0x6d, 0x69, 0x73, 0x6f, 0x32,
+    ]);
+    const mp4Form = new FormData(); mp4Form.set('file', new Blob([mp4Bytes], { type: 'video/mp4' }), 'clip.mp4');
+    const mp4Res = await f.request('/api/admin/upload', { method: 'POST', ...auth, body: mp4Form, raw: true });
+    assert.equal(mp4Res.status, 201);
+    assert.match(mp4Res.body.url, /^\/uploads\/[a-f0-9-]{36}\.mp4$/);
+    const badVideo = new FormData(); badVideo.set('file', new Blob(['not-a-video-stream'], { type: 'video/mp4' }), 'fake.mp4');
+    assert.equal((await f.request('/api/admin/upload', { method: 'POST', ...auth, body: badVideo, raw: true })).status, 400);
+
+    // Unpublished memories stay private in /api/admin/content and never leak to /api/content
+    content.memories = [
+      { id: 'pub-1', title: 'Hari Pertama', category: 'everyday', photo: uploadedUrl, video: mp4Res.body.url, date: '2026-07-15', published: true, featured: true, people: [1, 8] },
+      { id: 'draft-1', title: 'Belum Disetujui', category: 'random', photo: uploadedUrl, published: false, people: [] },
+    ];
+    content = (await f.request('/api/admin/content', { method: 'PUT', ...auth, body: { content } })).body;
+    assert.equal(content.memories.length, 2);
+    const pubAfter = (await f.request('/api/content')).body;
+    assert.equal(pubAfter.memories.length, 1);
+    assert.equal(pubAfter.memories[0].id, 'pub-1');
+    assert.equal(pubAfter.memories[0].type, 'video');
   });
   await t.test('backs up content, messages and asset bytes; rejects malformed restore; restores transactionally', async () => {
     content.teacher.photo = uploadedUrl;
@@ -129,7 +154,7 @@ test('API: exact class data, database persistence, auth, CSRF, CMS, moderation, 
     assert.equal(exported.status, 200);
     backup = exported.body;
     assert.equal(backup.format, 'xii-ips-yearbook/v1');
-    assert.equal(backup.assets.length, 1);
+    assert.equal(backup.assets.length, 2);
     assert.equal(backup.messages[0].status, 'approved');
     assert.equal((await f.request('/api/admin/restore', { method: 'POST', ...auth, body: { backup: { ...backup, assets: [{ name: '../hack.js', data: 'YWJj' }] } } })).status, 400);
     content.teacher.name = 'Perubahan sementara';

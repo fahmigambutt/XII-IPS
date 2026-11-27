@@ -1,6 +1,8 @@
 import { createSeed } from '../server/seed.js';
+import { normalizeContent, publicContent } from '../server/content-model.js';
+import { inspectAudio, inspectVideo } from '../server/media-types.js';
 import { InputError, validateContent, validateMessage, validateBackup } from '../server/validation.js';
-import { normalizeImage, inspectAudio, inspectImage } from './images.js';
+import { normalizeImage, inspectImage } from './images.js';
 import { randomHex, sha256, hmac, hashPassword, checkPassword, validateCredentials, checkOrigin, sessionCookie, getVisitorIP } from './security.js';
 import { D1Storage, HybridStorage, D1_CHUNK_BYTES, D1_FILE_MAX_BYTES } from './storage.js';
 
@@ -10,7 +12,7 @@ const maxBackupBytes = 20 * 1024 * 1024;
 const maxRestoreBytes = 32 * 1024 * 1024;
 const maxBackupAssets = 200;
 const sessionLifetime = 8 * 60 * 60 * 1000;
-const assetName = /^[a-f0-9-]{36}\.(webp|mp3|wav|ogg)$/;
+const assetName = /^[a-f0-9-]{36}\.(webp|mp3|wav|ogg|mp4|webm)$/;
 const initialized = new WeakMap();
 const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
 
@@ -57,7 +59,7 @@ async function contentRow(db) {
 }
 
 async function loadContent(db) {
-  return JSON.parse((await contentRow(db)).json);
+  return normalizeContent(JSON.parse((await contentRow(db)).json));
 }
 
 async function readBytes(request, limit) {
@@ -142,11 +144,11 @@ async function upload(request, env, time) {
   catch { throw new InputError('Formulir unggahan tidak valid.'); }
   const files = [...form.entries()].filter(([, value]) => typeof value !== 'string');
   const file = form.get('file');
-  if (files.length !== 1 || [...form.entries()].length > 3 || form.getAll('file').length !== 1 || !file || typeof file === 'string') throw new InputError('Pilih satu JPEG, PNG, WebP, MP3, WAV, atau OGG (maksimal 12 MB).');
+  if (files.length !== 1 || [...form.entries()].length > 3 || form.getAll('file').length !== 1 || !file || typeof file === 'string') throw new InputError('Pilih satu JPEG, PNG, WebP, MP4, WebM, MP3, WAV, atau OGG (maksimal 12 MB).');
   if (file.size > twelveMB) throw new InputError('Ukuran file maksimal 12 MB.');
   if (!file.size) throw new InputError('Berkas kosong tidak dapat diunggah.');
-  const allowed = ['image/jpeg', 'image/png', 'image/webp', 'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'application/ogg'];
-  if (!allowed.includes(file.type)) throw new InputError('Pilih JPEG, PNG, WebP, MP3, WAV, atau OGG (maksimal 12 MB).');
+  const allowed = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'application/ogg'];
+  if (!allowed.includes(file.type)) throw new InputError('Pilih JPEG, PNG, WebP, MP4, WebM, MP3, WAV, atau OGG (maksimal 12 MB).');
   let buffer = new Uint8Array(await file.arrayBuffer());
   let media;
   if (file.type.startsWith('image/')) {
@@ -158,6 +160,9 @@ async function upload(request, env, time) {
       if (error instanceof InputError) throw error;
       throw new InputError('Gambar rusak, terlalu besar, atau format tidak didukung.');
     }
+  } else if (file.type.startsWith('video/')) {
+    media = inspectVideo(buffer);
+    if (!media) throw new InputError('Isi file video tidak valid. Gunakan MP4 (H.264) atau WebM.');
   } else {
     media = inspectAudio(buffer);
     if (!media) throw new InputError('Isi file audio tidak valid.');
@@ -258,7 +263,7 @@ async function restoreBackup(request, env, time) {
   const backup = validateBackup(input?.backup);
   if (backup.assets.reduce((total, asset) => total + asset.buffer.byteLength, 0) > maxBackupBytes) throw new InputError('Batas aset backup Workers adalah 20 MB.', 413);
   const names = new Set(backup.assets.map(asset => asset.name));
-  const urls = [backup.content.cover.image, backup.content.teacher.photo, backup.content.farewell.photo, backup.content.settings.audioUrl, ...backup.content.students.map(student => student.photo), ...backup.content.memories.map(memory => memory.photo), ...backup.content.pages.map(page => page.photo)];
+  const urls = [backup.content.cover.image, backup.content.teacher.photo, backup.content.farewell.photo, backup.content.settings.audioUrl, ...backup.content.students.map(student => student.photo), ...backup.content.memories.flatMap(memory => [memory.photo, memory.thumb, memory.video]), ...backup.content.pages.map(page => page.photo)];
   for (const url of urls.filter(Boolean)) if (!names.has(url.slice('/uploads/'.length))) throw new InputError('Backup tidak lengkap: aset yang dirujuk tidak ditemukan.');
   const assets = [];
   for (const asset of backup.assets) {
@@ -269,6 +274,10 @@ async function restoreBackup(request, env, time) {
       try { image = inspectImage(asset.buffer); } catch { /* Validation error below is safe for visitors. */ }
       if (!image || image.format !== 'webp') throw new InputError('Gambar dalam backup tidak valid.');
       mime = 'image/webp';
+    } else if (extension === 'mp4' || extension === 'webm') {
+      const video = inspectVideo(asset.buffer);
+      if (!video || video.extension !== extension) throw new InputError('Video dalam backup tidak valid.');
+      mime = video.mime;
     } else {
       const audio = inspectAudio(asset.buffer);
       if (!audio || audio.extension !== extension) throw new InputError('Audio dalam backup tidak valid.');
@@ -330,7 +339,7 @@ async function handleAPI(request, env, url) {
   let session;
   if (path.startsWith('/api/admin/') || path === '/api/admin' || path === '/api/auth/session' || path === '/api/auth/logout') session = await authenticate(request, db, time);
   if (path === '/api/health' && method === 'GET') return json({ status: 'ok', storage: env.storageKind || 'd1-r2' });
-  if (path === '/api/content' && method === 'GET') return json(await loadContent(db));
+  if (path === '/api/content' && method === 'GET') return json(publicContent(await loadContent(db)));
   if (path === '/api/auth/session' && method === 'GET') return json({ username: session.username, csrfToken: session.csrf_token });
   if (path === '/api/auth/login' && method === 'POST') {
     const rateKey = await rateLimit(request, db, env, 'login', 5, 15 * 60 * 1000, time);

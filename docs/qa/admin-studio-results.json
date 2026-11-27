@@ -1,0 +1,42 @@
+{
+  "suite": "isolated-admin-studio",
+  "startedAt": "2026-11-27T14:13:36.398Z",
+  "checks": [
+    {
+      "name": "Session protection, labeled login and password visibility toggle",
+      "status": "pass",
+      "durationMs": 637
+    },
+    {
+      "name": "All eight Admin Content Studio menus render cleanly",
+      "status": "pass",
+      "durationMs": 345
+    },
+    {
+      "name": "Identity draft preview, beforeunload guard, and persistent save",
+      "status": "pass",
+      "durationMs": 252
+    },
+    {
+      "name": "Teacher edit and 32 official students search + WebP photo upload + crop",
+      "status": "pass",
+      "durationMs": 382
+    },
+    {
+      "name": "Memories Studio: add photo/video memory, tag students, and enforce publish consent toggle",
+      "status": "pass",
+      "durationMs": 470
+    },
+    {
+      "name": "Anonymous message moderation workflow",
+      "status": "pass",
+      "durationMs": 243
+    },
+    {
+      "name": "Admin credential rotation works end-to-end",
+      "status": "pass",
+      "durationMs": 428
+    }
+  ],
+  "browserErrors": []
+}

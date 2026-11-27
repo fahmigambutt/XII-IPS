@@ -1,38 +1,91 @@
 export class AudioManager {
-  constructor(settings) { this.settings = settings; this.enabled = false; this.context = null; this.music = null; }
+  constructor(settings = {}) {
+    this.enabled = false;
+    this.ctx = null;
+    this.music = null;
+    this.updateSettings(settings);
+  }
+
+  updateSettings(settings = {}) {
+    this.allowed = settings.audioEnabled !== false;
+    this.volume = Math.max(0, Math.min(1, Number(settings.volume ?? 0.2)));
+    this.url = settings.audioUrl || '';
+    if (!this.allowed) this.stop();
+    if (this.music) {
+      this.music.volume = this.volume;
+      if (this.url && !this.music.src.endsWith(this.url)) this.music.src = this.url;
+      if (!this.url) {
+        this.music.pause();
+        this.music = null;
+      }
+    }
+  }
+
   async toggle() {
-    if (!this.settings.audioEnabled) return false;
+    if (!this.allowed) return false;
     this.enabled = !this.enabled;
-    if (this.enabled) {
-      try {
-        this.context ||= new (window.AudioContext || window.webkitAudioContext)();
-        await this.context.resume();
-        if (this.settings.audioUrl) {
-          this.music ||= new Audio(this.settings.audioUrl);
-          this.music.loop = true; this.music.volume = this.settings.volume;
-          await this.music.play();
-        }
-      } catch { this.enabled = false; }
-    } else { this.music?.pause(); }
+    if (!this.enabled) {
+      this.stop();
+      return false;
+    }
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        this.ctx ||= new AudioCtx();
+        if (this.ctx.state === 'suspended') await this.ctx.resume();
+      }
+    } catch {
+      /* Web Audio optional */
+    }
+    if (this.url) {
+      this.music ||= new Audio(this.url);
+      this.music.loop = true;
+      this.music.volume = this.volume;
+      await this.music.play().catch(() => {});
+    } else {
+      this.tick();
+    }
     return this.enabled;
   }
-  rustle() {
-    if (!this.enabled || !this.context) return;
-    const ctx = this.context, duration = .35;
-    const buffer = ctx.createBuffer(1, ctx.sampleRate * duration, ctx.sampleRate);
-    const samples = buffer.getChannelData(0);
-    for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * Math.sin(i / samples.length * Math.PI);
-    const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
-    source.buffer = buffer; filter.type = 'bandpass'; filter.frequency.value = 1100; filter.Q.value = .6;
-    gain.gain.value = Math.min(.08, this.settings.volume * .25);
-    source.connect(filter).connect(gain).connect(ctx.destination); source.start();
-    source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
+
+  /** Subtle film-projector / shutter click on user-initiated transitions when enabled. */
+  tick() {
+    if (!this.enabled || !this.allowed || !this.ctx) return;
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(72, now + 0.045);
+      gain.gain.setValueAtTime(Math.max(0.015, this.volume * 0.08), now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+      osc.connect(gain).connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.055);
+    } catch {
+      /* noop */
+    }
   }
-  updateSettings(settings) {
-    if (settings.audioUrl !== this.settings.audioUrl) { this.music?.pause(); this.music = null; this.enabled = false; }
-    this.settings = settings;
-    if (this.music) this.music.volume = settings.volume;
-    if (!settings.audioEnabled) { this.enabled = false; this.music?.pause(); }
+
+  pauseForVideo(paused) {
+    if (!this.music || !this.enabled) return;
+    if (paused) this.music.pause();
+    else this.music.play().catch(() => {});
   }
-  dispose() { this.music?.pause(); this.context?.close(); }
+
+  stop() {
+    this.enabled = false;
+    this.music?.pause();
+  }
+
+  dispose() {
+    this.stop();
+    if (this.music) {
+      this.music.removeAttribute('src');
+      this.music = null;
+    }
+    this.ctx?.close?.().catch(() => {});
+    this.ctx = null;
+  }
 }

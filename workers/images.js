@@ -1,5 +1,6 @@
 import { PhotonImage, SamplingFilter, resize } from '@cf-wasm/photon/workerd';
 import { InputError } from '../server/validation.js';
+export { inspectAudio, inspectVideo } from '../server/media-types.js';
 
 const label = (bytes, start, length) => String.fromCharCode(...bytes.subarray(start, start + length));
 const fail = () => { throw new InputError('Gambar rusak atau format tidak didukung. Pilih JPEG, PNG, atau WebP.'); };
@@ -98,13 +99,4 @@ export async function normalizeImage(input) {
     return { buffer: output.get_bytes_webp(), mime: 'image/webp' };
   } catch { return fail(); }
   finally { if (output && output !== source) output.free(); source?.free(); }
-}
-
-export function inspectAudio(input) {
-  const bytes = new Uint8Array(input.buffer ?? input, input.byteOffset ?? 0, input.byteLength);
-  if (bytes.length < 12) return null;
-  if (label(bytes, 0, 4) === 'RIFF' && label(bytes, 8, 4) === 'WAVE') return { extension: 'wav', mime: 'audio/wav' };
-  if (label(bytes, 0, 4) === 'OggS') return { extension: 'ogg', mime: 'audio/ogg' };
-  if (label(bytes, 0, 3) === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)) return { extension: 'mp3', mime: 'audio/mpeg' };
-  return null;
 }

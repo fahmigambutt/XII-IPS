@@ -1,40 +1,30 @@
 {
+  "suite": "production-qa",
+  "perf": {
+    "cls": 0.0002237334074797454,
+    "lcp": 192,
+    "startupMs": 177,
+    "motionTier": "moderate",
+    "memoriesCount": 0,
+    "studentsCount": 32,
+    "webgl": "active"
+  },
   "results": [
     {
-      "name": "Built dist serves with production CSP, local fonts and interactive 3D",
-      "status": "PASS"
+      "name": "Built dist serves under production CSP with local fonts and low CLS",
+      "status": "PASS",
+      "detail": "LCP=192ms, CLS=0.0002, startup=177ms"
     },
     {
-      "name": "Production login and CSRF-protected CMS write persist",
-      "status": "PASS"
+      "name": "Production Admin Studio login and CSRF-protected write persist",
+      "status": "PASS",
+      "detail": ""
     },
     {
-      "name": "Context loss automatically preserves a usable bound book and page navigation",
-      "status": "PASS"
-    },
-    {
-      "name": "API outage shows a compact status without blocking 3D or falsely saving a letter",
-      "status": "PASS"
-    },
-    {
-      "name": "Retry restores live content and saves the preserved letter for moderation",
-      "status": "PASS"
-    },
-    {
-      "name": "Mobile book stays usable during an outage and HTML rewrites cannot fake admin login",
-      "status": "PASS"
-    },
-    {
-      "name": "A phone without WebGL automatically opens and turns the canvas-textured CSS 3D book",
-      "status": "PASS"
-    },
-    {
-      "name": "No JavaScript errors or CSP violations in production flow",
-      "status": "PASS"
+      "name": "Offline outage banner, preserved letter input, and recovery work",
+      "status": "PASS",
+      "detail": ""
     }
   ],
-  "errors": [],
-  "limits": [
-    "Local HTTP production-mode build; external HTTPS reverse proxy not tested"
-  ]
+  "errors": []
 }

@@ -1,3 +1,5 @@
+import { CATEGORY_IDS, DEFAULT_CATEGORY, EXPERIENCE_DEFAULTS, UPLOAD_VIDEO } from './content-model.js';
+
 export class InputError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
 }
@@ -13,6 +15,11 @@ function text(value, label, max = 1000, required = false) {
 function image(value, label = 'Foto') {
   value = text(value ?? '', label, 200);
   if (value && !/^\/uploads\/[a-f0-9-]{36}\.webp$/.test(value)) throw new InputError(`${label} harus berasal dari unggahan dashboard.`);
+  return value;
+}
+function video(value) {
+  value = text(value ?? '', 'Video', 200);
+  if (value && !UPLOAD_VIDEO.test(value)) throw new InputError('Video harus berasal dari unggahan dashboard.');
   return value;
 }
 function position(value) {
@@ -41,10 +48,49 @@ export function validateContent(input) {
     const id = text(m.id, 'ID kenangan', 100, true);
     if (!/^[a-zA-Z0-9_-]+$/.test(id) || ids.has(id)) throw new InputError('ID kenangan harus unik.');
     ids.add(id);
-    if (![4, 5, 6].includes(m.page)) throw new InputError('Foto kenangan hanya untuk halaman 4–6.');
-    return { id, page: m.page, photo: image(m.photo), caption: text(m.caption ?? '', 'Caption', 800), date: text(m.date ?? '', 'Tanggal', 40), alt: text(m.alt ?? '', 'Teks alternatif', 500), position: position(m.position), order: Number.isFinite(Number(m.order)) ? Math.max(0, Math.min(1000, Number(m.order))) : 0 };
+    if (m.page !== undefined && ![4, 5, 6].includes(m.page)) throw new InputError('Halaman lama kenangan tidak valid.');
+    const category = m.category ?? DEFAULT_CATEGORY;
+    if (!CATEGORY_IDS.includes(category)) throw new InputError('Kategori kenangan tidak valid.');
+    const videoURL = video(m.video);
+    const people = m.people ?? [];
+    if (!Array.isArray(people) || people.length > 32 || people.some((p) => !Number.isInteger(p) || p < 1 || p > 32) || new Set(people).size !== people.length) throw new InputError('Penanda siswa pada kenangan tidak valid.');
+    const ratio = m.ratio === null || m.ratio === undefined || m.ratio === '' ? null : Number(m.ratio);
+    if (ratio !== null && !(Number.isFinite(ratio) && ratio >= 0.2 && ratio <= 5)) throw new InputError('Rasio media tidak valid.');
+    for (const key of ['featured', 'published']) if (m[key] !== undefined && typeof m[key] !== 'boolean') throw new InputError('Status kenangan harus berupa boolean.');
+    return {
+      id,
+      ...(m.page !== undefined ? { page: m.page } : {}),
+      title: text(m.title ?? '', 'Judul kenangan', 140),
+      description: text(m.description ?? '', 'Deskripsi kenangan', 2000),
+      category,
+      type: videoURL ? 'video' : 'photo',
+      photo: image(m.photo),
+      thumb: image(m.thumb, 'Thumbnail'),
+      video: videoURL,
+      caption: text(m.caption ?? '', 'Caption', 800),
+      date: text(m.date ?? '', 'Tanggal', 40),
+      alt: text(m.alt ?? '', 'Teks alternatif', 500),
+      position: position(m.position),
+      ratio: ratio === null ? null : Math.round(ratio * 1000) / 1000,
+      order: Number.isFinite(Number(m.order)) ? Math.max(0, Math.min(1000, Number(m.order))) : 0,
+      featured: m.featured === true,
+      published: m.published !== false,
+      people,
+    };
   });
-  const pages = list(c.pages, 'Halaman', 11, 11).map((p, i) => {
+  const experienceInput = c.experience === undefined ? {} : object(c.experience, 'Pengalaman');
+  const exp = { ...EXPERIENCE_DEFAULTS, ...experienceInput };
+  if (typeof exp.introEnabled !== 'boolean') throw new InputError('Pengaturan intro harus berupa boolean.');
+  const experience = {
+    title: text(exp.title, 'Judul utama', 80, true),
+    subtitle: text(exp.subtitle ?? '', 'Subjudul', 160),
+    tagline: text(exp.tagline ?? '', 'Tagline', 200),
+    about: text(exp.about ?? '', 'Tentang arsip', 4000),
+    finalTitle: text(exp.finalTitle ?? '', 'Judul penutup', 200),
+    credits: text(exp.credits ?? '', 'Kredit', 1000),
+    introEnabled: exp.introEnabled,
+  };
+  const pages = list(c.pages ?? [], 'Halaman', 0, 11).map((p, i) => {
     object(p, 'Halaman');
     if (p.id !== i + 2) throw new InputError('Halaman editorial harus berurutan dari 2 sampai 12.');
     return { id: p.id, title: text(p.title, 'Judul halaman', 140, true), subtitle: text(p.subtitle ?? '', 'Subjudul', 300), text: text(p.text ?? '', 'Teks halaman', 6000), ornament: p.ornament === 'none' ? 'none' : 'botanical', photo: image(p.photo) };
@@ -55,13 +101,16 @@ export function validateContent(input) {
   if (typeof settings.audioEnabled !== 'boolean' || typeof settings.particles !== 'boolean' || typeof settings.messagesEnabled !== 'boolean') throw new InputError('Pengaturan harus berupa boolean.');
   if (typeof settings.volume !== 'number' || settings.volume < 0 || settings.volume > 1) throw new InputError('Volume harus berada di antara 0 dan 1.');
   if (!Number.isSafeInteger(c.version) || c.version < 1) throw new InputError('Versi konten tidak valid.');
+  const slideSeconds = settings.slideSeconds === undefined ? 5 : Number(settings.slideSeconds);
+  if (!Number.isFinite(slideSeconds) || slideSeconds < 2 || slideSeconds > 20) throw new InputError('Durasi slide harus 2–20 detik.');
   return {
     version: c.version,
     cover: { title: text(cover.title, 'Judul sampul', 120, true), year: text(cover.year, 'Tahun', 50, true), tagline: text(cover.tagline, 'Tagline', 300), image: image(cover.image) },
+    experience,
     teacher: { name: text(teacher.name, 'Nama wali kelas', 120, true), subject: text(teacher.subject ?? '', 'Mata pelajaran', 200), photo: image(teacher.photo), message: text(teacher.message ?? '', 'Pesan wali kelas', 6000), note: text(teacher.note ?? '', 'Catatan wali kelas', 2000), position: position(teacher.position) },
     students, memories, pages,
     farewell: { text: text(farewell.text ?? '', 'Teks perpisahan', 6000), photo: image(farewell.photo), position: position(farewell.position) },
-    settings: { audioEnabled: settings.audioEnabled, volume: settings.volume, audioUrl, quality: settings.quality, particles: settings.particles, messagesEnabled: settings.messagesEnabled },
+    settings: { audioEnabled: settings.audioEnabled, volume: settings.volume, audioUrl, quality: settings.quality, particles: settings.particles, messagesEnabled: settings.messagesEnabled, slideSeconds },
   };
 }
 
@@ -93,7 +142,7 @@ export function validateBackup(input) {
   const seenAssets = new Set();
   const assets = list(backup.assets ?? [], 'Aset backup', 0, 1500).map((a) => {
     object(a, 'Aset backup');
-    if (typeof a.name !== 'string' || !/^[a-f0-9-]{36}\.(webp|mp3|wav|ogg)$/.test(a.name) || seenAssets.has(a.name)) throw new InputError('Nama aset backup tidak valid.');
+    if (typeof a.name !== 'string' || !/^[a-f0-9-]{36}\.(webp|mp3|wav|ogg|mp4|webm)$/.test(a.name) || seenAssets.has(a.name)) throw new InputError('Nama aset backup tidak valid.');
     seenAssets.add(a.name);
     if (typeof a.data !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(a.data) || a.data.length % 4) throw new InputError('Data aset backup tidak valid.');
     const buffer = Buffer.from(a.data, 'base64');
