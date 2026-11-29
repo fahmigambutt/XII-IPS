@@ -2,6 +2,13 @@ import { createSeed } from '../server/seed.js';
 import { normalizeContent, publicContent } from '../server/content-model.js';
 import { inspectAudio, inspectVideo } from '../server/media-types.js';
 import { InputError, validateContent, validateMessage, validateBackup } from '../server/validation.js';
+import { createDefaultClassData } from '../src/data/classData.js';
+import {
+  DEFAULT_PAVILION_PIN,
+  publicPavilionView,
+  sanitizePavilionState,
+  validatePavilionMessage,
+} from '../server/pavilion-model.js';
 import { normalizeImage, inspectImage } from './images.js';
 import { randomHex, sha256, hmac, hashPassword, checkPassword, validateCredentials, checkOrigin, sessionCookie, getVisitorIP } from './security.js';
 import { D1Storage, HybridStorage, D1_CHUNK_BYTES, D1_FILE_MAX_BYTES } from './storage.js';
@@ -14,7 +21,7 @@ const maxBackupAssets = 200;
 const sessionLifetime = 8 * 60 * 60 * 1000;
 const assetName = /^[a-f0-9-]{36}\.(webp|mp3|wav|ogg|mp4|webm)$/;
 const initialized = new WeakMap();
-const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https://xii-ips.fahmigambutt.workers.dev; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
 
 function json(value, status = 200, extraHeaders) {
   const headers = new Headers(extraHeaders);
@@ -330,6 +337,32 @@ async function restoreBackup(request, env, time) {
   return json({ success: true, version: saved ? JSON.parse(saved.json).version : (await loadContent(env.DB)).version });
 }
 
+async function getPavilionPin(db, env) {
+  const row = await db.prepare("SELECT value FROM metadata WHERE key='pavilion-pin'").first();
+  return row?.value || env.ADMIN_PIN || DEFAULT_PAVILION_PIN;
+}
+
+async function requirePavilionPin(request, db, env) {
+  const provided = String(request.headers.get('x-admin-pin') || '').trim();
+  if (!provided || provided !== await getPavilionPin(db, env)) {
+    throw new InputError('PIN/Password admin tidak sesuai.', 401);
+  }
+}
+
+async function loadPavilion(db) {
+  const row = await db.prepare("SELECT value FROM metadata WHERE key='pavilion-state'").first();
+  if (!row?.value) return createDefaultClassData();
+  try { return sanitizePavilionState(JSON.parse(row.value)); }
+  catch { return createDefaultClassData(); }
+}
+
+async function savePavilion(db, state) {
+  await db.prepare("INSERT INTO metadata(key,value) VALUES('pavilion-state',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+    .bind(JSON.stringify(state))
+    .run();
+  return state;
+}
+
 async function handleAPI(request, env, url) {
   const db = env.DB;
   const path = url.pathname;
@@ -339,6 +372,55 @@ async function handleAPI(request, env, url) {
   let session;
   if (path.startsWith('/api/admin/') || path === '/api/admin' || path === '/api/auth/session' || path === '/api/auth/logout') session = await authenticate(request, db, time);
   if (path === '/api/health' && method === 'GET') return json({ status: 'ok', storage: env.storageKind || 'd1-r2' });
+  if (path === '/api/pavilion' && method === 'GET') {
+    const state = await loadPavilion(db);
+    if (url.searchParams.get('admin') === '1') {
+      await requirePavilionPin(request, db, env);
+      return json(state);
+    }
+    return json(publicPavilionView(state));
+  }
+  if (path === '/api/pavilion/verify-pin' && method === 'POST') {
+    const rateKey = await rateLimit(request, db, env, 'pavilion-login', 8, 15 * 60 * 1000, time);
+    const body = await readJSON(request) || {};
+    const pin = String(body.pin || '').trim();
+    if (!pin || pin !== await getPavilionPin(db, env)) throw new InputError('PIN/Password salah.', 401);
+    await db.prepare('DELETE FROM rate_limits WHERE key=?').bind(rateKey).run();
+    return json({ ok: true });
+  }
+  if (path === '/api/pavilion/change-pin' && method === 'POST') {
+    const rateKey = await rateLimit(request, db, env, 'pavilion-pin', 5, 15 * 60 * 1000, time);
+    const body = await readJSON(request) || {};
+    const currentPin = String(body.currentPin || request.headers.get('x-admin-pin') || '').trim();
+    if (!currentPin || currentPin !== await getPavilionPin(db, env)) throw new InputError('PIN/Password saat ini salah.', 401);
+    const newPin = String(body.newPin || '').trim();
+    if (newPin.length < 4 || newPin.length > 64) throw new InputError('PIN/Password baru harus 4–64 karakter.');
+    await db.prepare("INSERT INTO metadata(key,value) VALUES('pavilion-pin',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(newPin).run();
+    await db.prepare('DELETE FROM rate_limits WHERE key=?').bind(rateKey).run();
+    return json({ ok: true });
+  }
+  if (path === '/api/pavilion' && method === 'PUT') {
+    await requirePavilionPin(request, db, env);
+    const body = await readJSON(request, 8 * 1024 * 1024);
+    const current = await loadPavilion(db);
+    const next = sanitizePavilionState(body?.data);
+    next.version = (Number(current.version) || 1) + 1;
+    return json(await savePavilion(db, next));
+  }
+  if (path === '/api/pavilion/messages' && method === 'POST') {
+    await rateLimit(request, db, env, 'pavilion-msg', 8, 10 * 60 * 1000, time);
+    const body = await readJSON(request);
+    const message = validatePavilionMessage(body);
+    const current = await loadPavilion(db);
+    current.messages = [message, ...(current.messages || [])].slice(0, 500);
+    current.version = (Number(current.version) || 1) + 1;
+    await savePavilion(db, current);
+    return json({ message }, 201);
+  }
+  if (path === '/api/pavilion/upload' && method === 'POST') {
+    await requirePavilionPin(request, db, env);
+    return upload(request, env, time);
+  }
   if (path === '/api/content' && method === 'GET') return json(publicContent(await loadContent(db)));
   if (path === '/api/auth/session' && method === 'GET') return json({ username: session.username, csrfToken: session.csrf_token });
   if (path === '/api/auth/login' && method === 'POST') {

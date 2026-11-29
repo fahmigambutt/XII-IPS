@@ -1,21 +1,21 @@
 {
   "suite": "isolated-worker-d1-browser",
-  "startedAt": "2026-11-27T14:11:32.548Z",
+  "startedAt": "2026-11-29T18:10:40.117Z",
   "checks": [
     {
-      "name": "Vite frontend builds and local D1 migrations/admin seed complete",
+      "name": "Vite frontend builds and local D1 migrations apply",
       "status": "pass",
-      "durationMs": 8644
+      "durationMs": 8012
     },
     {
-      "name": "Worker serves XII — After the Frame homepage and 32 official students",
+      "name": "Worker serves Crimson Pavilion / and exposes 32 official students via /api/pavilion",
       "status": "pass",
-      "durationMs": 701
+      "durationMs": 1118
     },
     {
-      "name": "Worker Admin Studio login, 4000x3000 JPEG->WebP D1 upload, and CMS persistence",
+      "name": "Worker SPA /admin login, WebP D1 upload, and D1 persistence work end-to-end",
       "status": "pass",
-      "durationMs": 1597
+      "durationMs": 1033
     }
   ],
   "browserErrors": []

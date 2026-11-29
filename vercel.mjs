@@ -2,8 +2,6 @@ import { DEFAULT_BACKEND_ORIGIN, backendOrigin } from './server/origins.js';
 
 const origin = backendOrigin(process.env.YEARBOOK_API_URL ?? DEFAULT_BACKEND_ORIGIN);
 
-// External rewrites keep cookies, API calls, and 3D texture URLs on one origin.
-// D1 and R2 stay on Cloudflare Workers, never a temporary function disk.
 export const config = {
   framework: 'vite',
   buildCommand: 'npm run build',
@@ -17,5 +15,6 @@ export const config = {
     },
     { src: '/uploads/(.*)', dest: `${origin}/uploads/$1` },
     { handle: 'filesystem' },
+    { src: '/(.*)', dest: '/index.html' },
   ],
 };

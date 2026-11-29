@@ -1,24 +1,27 @@
-# XII — AFTER THE FRAME (`XII IPS`)
+# XII E IPS — THE CRIMSON PAVILION
 
-**The Infinite Memory Experience** — arsip digital sinematik untuk kelas **XII IPS (2025/2026/2027)** dengan pendekatan *Editorial Cinematic Architecture* dan eksplorasi bergaya platform streaming premium yang 100% berlandaskan dokumentasi kelas asli.
+**3D Immersive Scroll Web** untuk keluarga besar **XII E IPS (Class of 2027)** yang terinspirasi oleh kemewahan ruang pameran *Cartier Watches & Wonders*, dipadukan dengan **Panel Admin Ringan Terisolasi** di `/admin`.
 
-## Prinsip Utama
+## Arsitektur & Fitur Utama
 
-- **100% Dokumentasi Asli:** Hanya menampilkan foto, video, keterangan, tanggal, dan pesan yang benar-benar berasal dari kelas atau diunggah melalui **Admin Content Studio** (`#admin`). Tidak pernah menggunakan foto stok, ilustrasi AI, avatar, atau ruang kelas virtual 3D.
-- **Identitas Editorial Orisinal:** Palet *Carbon Black*, *Obsidian*, *Deep Graphite*, *Warm Ivory*, *Soft Silver*, dan aksen tunggal *Archival Amber* (`#D4A359`) dengan tipografi self-hosted (`Cormorant Garamond`, `Archivo Variable`, `IBM Plex Mono`).
-- **Eksplorasi Streaming & 3D Selektif:**
-  - **Opening Intro** cepat (~1,4 detik) yang langsung dapat dilewati (`Esc` / klik).
-  - **Hero Sinematik** dengan *WebGL2 Atmospheric Film-Light Stage* selektif (otomatis jeda di luar layar & memiliki fallback CSS murni saat WebGL tidak tersedia atau `prefers-reduced-motion` aktif).
-  - **Streaming Collections** dengan tata letak berbeda sesuai karakter koleksi (*Featured Memories*, *Everyday Moments*, *Class Activities*, *Unforgettable Days*, *Random Moments*, *Our Journey*, *Final Chapter*), lengkap dengan *horizontal rail* native snap, tombol navigasi, kontrol keyboard, dan *pointer drag* terukur.
-  - **Memory Detail Experience** dengan transisi *shared-element* (FLIP), pemutaran video asli / penampil foto layar penuh, penanda anggota kelas, koleksi terkait, dan pengembalian fokus saat ditutup (`Escape`).
-  - **Archive Discovery Engine** dengan pencarian instan, filter kategori/tahun/jenis media/anggota kelas, *Random Memory*, *Memory Timeline* berbasis tanggal ISO terverifikasi, serta *Memory Relationship Graph* berbasis data penandaan nyata.
-  - **Memory Cinema** untuk pemutaran video MP4/WebM dan *slideshow* foto dengan kontrol durasi, *seek bar*, *caption*, layar penuh, dan audio opsional tanpa *autoplay* suara.
-  - **Our People & Moderated Letters** yang memuat Wali Kelas (`Perdini Adma Sari, S.Pd.`), seluruh **32 anggota resmi XII IPS**, serta surat anonim dengan moderasi server.
-  - **Admin Content Studio (`#admin`)** terintegrasi untuk mengelola identitas pengalaman, unggah satu/banyak foto (konversi otomatis ke WebP tanpa EXIF + kontrol titik potong wajah), unggah video MP4/WebM (beserta ekstraksi poster frame otomatis), kategori, tanggal, penanda 32 siswa, izin publikasi (*draft* vs publik), moderasi pesan, pergantian akun/password, dan *backup/restore* penuh.
+### 1. Public 3D Showcase (`/`)
+- **Persistent Luxury HUD (`PersistentHUD.jsx`):** Hairline progres emas di tepi atas, indikator ruangan aktif (`01 / 06` s.d. `06 / 06`), kontrol audio opsional tanpa *autoplay*, dan tautan gembok menuju `/admin`.
+- **Three.js Spatial Backdrop (`SpaceEngine.js` & `CurtainShader.js`):** Satu `<canvas>` WebGL hemat baterai (`dpr` dibatasi `[1, 1.5]`, otomatis berhenti saat tab tidak aktif atau saat berpindah ke `/admin`) dengan partikel debu emas dan atmosfer beludru *crimson*.
+- **Room 1 — The Velvet Curtain & Opening (`Room1Opening.jsx`):** Tirai beludru merah tua berlipit 3D yang tersibak mengikuti guliran layar, *fly-through* `"WELCOME TO CLASS"` pada sumbu Z, dan kemunculan `"XII E IPS"` dengan pantulan lantai arsitektural.
+- **Room 2 — The Alcove of Honor (`Room2Teacher.jsx`):** Panggung khusus Wali Kelas **Perdini Adma Sari, S.Pd.** dengan monolit kaca gelap berperspektif 3D (`±8°`) dan dialog pesan lengkap.
+- **Room 3 — The 32 Portraits Boutique Rack (`Room3StudentsRack.jsx`):** Rak melengkung 3D satu-per-satu untuk **32 anggota resmi XII E IPS** dengan *DOM virtualization* ketat (`<= 7` kartu aktif di DOM setiap saat), *scrubber*, loncat cepat **Cari Nama**, geser sentuh horizontal di ponsel, dan tombol anti-*scroll-trap* **Lewati ke Kenangan ↓**.
+- **Room 4 — The Diagonal 35mm Film Rail (`Room4MemoriesRail.jsx`):** Rel film sinema 35mm diagonal satu-per-satu lengkap dengan lubang *sprocket*, penampil perbesaran foto asli, dan tombol **Lewati ↓**.
+- **Room 5 — The Constellation of Floating Cards (`Room5Anonymous.jsx`):** Konstelasi kartu surat anonim dua sisi (*Crimson*, *Gold*, *Obsidian*) yang membalik **180° 3D** (`rotateY(180deg)`) saat diklik, filter penerima, dan formulir pengiriman pesan anonim instan.
+- **Room 6 — The Final Curtain (`Room6Closing.jsx`):** Epilog puitis baris demi baris, tirai beludru yang kembali menutup panggung, emblem emas `XII E IPS`, dan tombol **Putar Ulang dari Awal ↑**.
+
+### 2. Isolated Lightweight Admin Panel (`/admin`)
+- Dimuat secara terpisah melalui `React.lazy` + pemisahan *chunk* di `vite.config.js`: membuka `/admin` **tidak pernah** mengunduh bundel `three`, `gsap`, atau `lenis`; membuka `/` **tidak pernah** mengunduh kode `AdminPage`.
+- Login cepat menggunakan PIN/Password Admin (bawaan: `adminxiiips`, dapat diganti langsung dari tab **Penutup & Backup**).
+- Kompresi foto sisi klien otomatis ke **WebP** (`imageCompressor.js`) dan penyimpanan hibrida (`storageService.js`): tersinkronisasi ke server Express SQLite / Cloudflare Workers D1 jika online, serta tetap berjalan 100% mandiri melalui `localStorage` jika dibuka tanpa server.
 
 ---
 
-## Menjalankan Secara Lokal (Express + SQLite)
+## Menjalankan Secara Lokal
 
 Prasyarat: **Node.js >= 22.13**.
 
@@ -27,86 +30,32 @@ npm install
 npm run dev
 ```
 
-Buka **http://127.0.0.1:5173** (atau jalankan `./MULAI-WEBSITE.ps1`). Vite meneruskan `/api` dan `/uploads` ke server Express lokal yang menyimpan database serta unggahan di folder `data/`.
-
-Untuk membuat akun admin lokal:
-
-```powershell
-./BUAT-ADMIN.ps1
-```
-
-Atau secara manual melalui environment:
-
-```powershell
-$env:ADMIN_USERNAME = 'pengelola'
-$env:ADMIN_PASSWORD = 'password-minimal-12-karakter'
-npm run admin:create
-Remove-Item Env:ADMIN_PASSWORD
-```
-
-Buka `#admin` (atau klik tombol **Admin** di navigasi atas) untuk masuk ke **Admin Content Studio**.
+- Halaman Publik 3D: **http://127.0.0.1:5173/**
+- Panel Admin Ringan: **http://127.0.0.1:5173/admin** (PIN bawaan: `adminxiiips`)
 
 ---
 
-## Menjalankan & Deploy dengan Cloudflare Workers + D1 (+ R2 Opsional)
-
-Pengembangan lokal di runtime Workers (`workerd` + D1 lokal di `.wrangler/`):
+## Build, Pengujian & Deployment
 
 ```powershell
-npm run cloudflare:dev
-```
-
-Deploy ke Cloudflare produksi:
-
-```powershell
-npx wrangler login
-npm run cloudflare:check
-npm run cloudflare:deploy
-./BUAT-ADMIN-CLOUDFLARE.ps1 -Remote
-```
-
-- Secara bawaan, foto WebP, audio, dan video hingga **4 MiB per berkas** disimpan langsung di D1 dalam potongan 512 KiB tanpa mewajibkan R2.
-- Jika R2 diaktifkan (`npm run cloudflare:deploy -- --r2`), batas unggahan meningkat hingga **12 MiB per berkas** dengan dukungan HTTP `Range` (`206 Partial Content`) untuk *streaming* video.
-- Jika menggunakan frontend Vercel (`https://kelasips.vercel.app`) di depan backend Worker, atur `YEARBOOK_API_URL` ke origin HTTPS Worker sesuai panduan di [docs/SERVER.md](docs/SERVER.md).
-
----
-
-## Perintah Build & Pengujian Kualitas (QA)
-
-```powershell
-# Unit & API integration tests (Express, autentikasi, validasi, selector, proxy)
+# Unit, API & Hosting tests
 npm test
 
 # Pengujian runtime Cloudflare Workers + D1 + R2
 npm run test:worker
 
-# Build bundel produksi ke dist/
+# Build produksi ke dist/
 npm run build
 
-# Browser QA terisolasi (publik + Admin Content Studio)
+# Browser QA (Public 3D Pavilion + Isolated Admin Panel)
 npm run test:browser
 
-# Pemeriksaan matriks responsif (320px s.d. 1920px) & navigasi sentuh
+# Matriks responsif (320px s.d. 1920px) & interaksi sentuh mobile
 npm run test:mobile
 
-# Pemeriksaan bundel produksi dengan CSP ketat, metrik performa, & pemulihan offline
+# Pemeriksaan bundel produksi (CSP, CLS, SPA /admin)
 npm run test:production
 
-# Pemeriksaan end-to-end browser di atas Wrangler + D1 lokal
-npm run test:worker:browser
+# Deploy ke Cloudflare Workers + D1 produksi
+npm run cloudflare:deploy
 ```
-
----
-
-## Struktur Proyek
-
-- `src/main.js` — Orkestrator aplikasi publik, pemuatan data, dan *lazy-loading* `#admin`.
-- `src/styles/` — `tokens.css`, `base.css`, `components.css`, `views.css` (*Editorial Cinematic Architecture*).
-- `src/motion/` — `adaptive-motion.js` (*Adaptive Motion Intelligence*, perspektif 3D kartu, transisi *shared-element* FLIP, koreografi GSAP ScrollTrigger) dan `webgl-stage.js` (*Hero WebGL2 Atmospheric Stage* dengan *cleanup* & *fallback*).
-- `src/components/` — `poster-card.js`, `rail.js`, `memory-detail.js`, `memory-cinema.js`, `lightbox.js`.
-- `src/views/` — `opening-intro.js`, `home-view.js`, `archive-view.js`, `people-view.js`, `about-view.js`.
-- `src/data/selectors.js` — Pencarian, pengelompokan koleksi, linimasa ISO, dan grafik keterhubungan faktual.
-- `src/admin.js`, `src/admin.css`, `src/image-upload.js` — **Admin Content Studio** dan pemrosesan WebP / poster video.
-- `server/` — Model konten bersama (`content-model.js`), deteksi tipe media (`media-types.js`), validasi skema (`validation.js`), seed 32 siswa resmi (`seed.js`), dan backend Express (`app.js`, `database.js`).
-- `workers/`, `migrations/`, `wrangler.jsonc` — Backend Cloudflare Workers, D1/R2 storage, serta migrasi SQL.
-- `tests/`, `scripts/` — Pengujian unit, API, Worker, dan otomasi QA Playwright.

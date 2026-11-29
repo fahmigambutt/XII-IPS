@@ -1,27 +1,17 @@
 {
   "suite": "production-qa",
   "perf": {
-    "cls": 0.0002237334074797454,
-    "lcp": 192,
-    "startupMs": 177,
-    "motionTier": "moderate",
-    "memoriesCount": 0,
-    "studentsCount": 32,
-    "webgl": "active"
+    "cls": 0.00003751607510288066,
+    "lcp": 884
   },
   "results": [
     {
-      "name": "Built dist serves under production CSP with local fonts and low CLS",
+      "name": "Built dist serves / under production CSP with low CLS",
       "status": "PASS",
-      "detail": "LCP=192ms, CLS=0.0002, startup=177ms"
+      "detail": "CLS=0.0000"
     },
     {
-      "name": "Production Admin Studio login and CSRF-protected write persist",
-      "status": "PASS",
-      "detail": ""
-    },
-    {
-      "name": "Offline outage banner, preserved letter input, and recovery work",
+      "name": "Production /admin SPA route isolates chunks and persists updates to SQLite",
       "status": "PASS",
       "detail": ""
     }

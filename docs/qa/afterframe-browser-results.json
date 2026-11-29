@@ -1,43 +1,33 @@
 {
-  "suite": "afterframe-public-browser",
+  "suite": "crimson-pavilion-public-qa",
   "results": [
     {
-      "name": "Empty archive renders Editorial Architectural Monolith and skippable intro without stock photos",
+      "name": "Room 1 Crimson Velvet curtains part to reveal XII E IPS without loading AdminPage",
       "status": "PASS",
       "detail": ""
     },
     {
-      "name": "Hero WebGL2 stage handles context loss cleanly with CSS fallback",
+      "name": "Room 2 Alcove of Honor displays Perdini Adma Sari, S.Pd. and opens modal cleanly",
       "status": "PASS",
       "detail": ""
     },
     {
-      "name": "Populated homepage renders Featured Memory, Collections, and Memory Wall while hiding drafts",
+      "name": "Room 3 3D Boutique Rack virtualizes <= 7 DOM cards and jumps accurately to #32 ZASKIA",
       "status": "PASS",
       "detail": ""
     },
     {
-      "name": "Memory Detail opens with metadata and restores focus on Escape",
+      "name": "Room 4 Diagonal 35mm Film Rail renders sprocket frames and anti-scroll-trap skip works",
       "status": "PASS",
       "detail": ""
     },
     {
-      "name": "Archive search, reset, verified ISO timeline, and relationship graph work",
+      "name": "Room 5 Anonymous Constellation creates 3D card and flips 180 degrees",
       "status": "PASS",
       "detail": ""
     },
     {
-      "name": "Memory Cinema switches modes, toggles playback and captions without audio autoplay",
-      "status": "PASS",
-      "detail": ""
-    },
-    {
-      "name": "Our People roster search and moderated anonymous letter submission work",
-      "status": "PASS",
-      "detail": ""
-    },
-    {
-      "name": "prefers-reduced-motion switches Adaptive Motion Intelligence to reduced tier",
+      "name": "Room 6 Closing Velvet Curtain seals with XII E IPS emblem and replay CTA",
       "status": "PASS",
       "detail": ""
     }

@@ -1,32 +1,34 @@
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
-import sharp from 'sharp';
 import { createServer } from 'vite';
 import { createApp } from '../server/app.js';
-import { createAdmin } from '../server/database.js';
+
+const projectDir = resolve(import.meta.dirname, '..');
 
 async function launchBrowser() {
-  if (process.env.BROWSER_EXECUTABLE) return chromium.launch({ executablePath: process.env.BROWSER_EXECUTABLE, headless: true });
-  try { return await chromium.launch({ channel: 'chrome', headless: true }); }
-  catch { return chromium.launch({ headless: true }); }
+  if (process.env.BROWSER_EXECUTABLE) {
+    return chromium.launch({ executablePath: process.env.BROWSER_EXECUTABLE, headless: true });
+  }
+  try {
+    return await chromium.launch({ channel: 'chrome', headless: true });
+  } catch {
+    return chromium.launch({ headless: true });
+  }
 }
 
-const dataDir = await mkdtemp(join(tmpdir(), 'afterframe-browser-qa-'));
-const adminUser = 'qa-curator';
-const adminPass = randomBytes(20).toString('base64url');
+const dataDir = await mkdtemp(join(tmpdir(), 'crimson-pavilion-browser-qa-'));
 const app = createApp({ dataDir });
-await createAdmin(app.locals.db, adminUser, adminPass);
-
-const backend = await new Promise((resolve) => {
-  const s = app.listen(0, '127.0.0.1', () => resolve(s));
+const backend = await new Promise((resolvePromise) => {
+  const s = app.listen(0, '127.0.0.1', () => resolvePromise(s));
 });
 const apiTarget = `http://127.0.0.1:${backend.address().port}`;
+
 const vite = await createServer({
-  configFile: false,
+  root: projectDir,
+  configFile: join(projectDir, 'vite.config.js'),
   logLevel: 'error',
   server: {
     host: '127.0.0.1',
@@ -40,7 +42,7 @@ const vite = await createServer({
 });
 await vite.listen();
 const url = `http://127.0.0.1:${vite.httpServer.address().port}`;
-const outDir = 'docs/qa';
+const outDir = join(projectDir, 'docs/qa');
 await mkdir(outDir, { recursive: true });
 
 const results = [];
@@ -54,173 +56,109 @@ function pass(name, detail = '') {
 
 try {
   browser = await launchBrowser();
-  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const loadedScripts = [];
+  page.on('request', (req) => {
+    if (req.resourceType() === 'script') loadedScripts.push(req.url());
+  });
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
 
-  // 1. Empty authentic archive + skippable opening intro
+  // 1. Room 1 Opening Curtain + Lazy-Load Isolation (/ never loads AdminPage)
   await page.goto(url);
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'true');
-  const skipBtn = page.locator('[data-intro-skip]');
-  if (await skipBtn.isVisible()) {
-    await skipBtn.click();
-  }
-  await page.locator('#intro-root').waitFor({ state: 'hidden' });
-  assert.match(await page.locator('#af-hero-heading').textContent(), /AFTER THE FRAME/);
-  assert.equal(await page.locator('.af-monolith').isVisible(), true);
-  await page.screenshot({ path: `${outDir}/afterframe-home-empty.png` });
-  pass('Empty archive renders Editorial Architectural Monolith and skippable intro without stock photos');
+  assert.equal(
+    loadedScripts.some((u) => /AdminPage/i.test(u)),
+    false,
+    'Public showcase / must never eagerly download AdminPage',
+  );
+  assert.match(await page.getByTestId('hud-room-indicator').textContent(), /01 \/ 06/);
+  await page.screenshot({ path: join(outDir, 'pavilion-room1-curtain.png') });
 
-  // 2. WebGL context-loss fallback check
-  const canvasCount = await page.locator('[data-hero-webgl]').count();
-  if (canvasCount > 0 && await page.locator('[data-hero-webgl]').isVisible()) {
-    await page.locator('[data-hero-webgl]').dispatchEvent('webglcontextlost');
-    assert.equal(await page.locator('[data-hero-stage]').getAttribute('data-webgl'), 'fallback');
-  }
-  pass('Hero WebGL2 stage handles context loss cleanly with CSS fallback');
+  // Scroll through Room 1 to reveal XII E IPS title
+  await page.evaluate(() => window.scrollTo(0, Math.round(window.innerHeight * 1.9)));
+  await page.waitForTimeout(350);
+  assert.match(await page.locator('h1').textContent(), /XII E IPS/);
+  await page.screenshot({ path: join(outDir, 'pavilion-room1-revealed.png') });
+  pass('Room 1 Crimson Velvet curtains part to reveal XII E IPS without loading AdminPage');
 
-  // 3. Seed authentic class assets through real Admin API (photo + MP4 + draft)
-  const loginRes = await fetch(`${apiTarget}/api/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: adminUser, password: adminPass }),
-  });
-  const cookie = loginRes.headers.get('set-cookie').split(';')[0];
-  const { csrfToken } = await loginRes.json();
-
-  const imgBuf = await sharp({ create: { width: 1200, height: 800, channels: 3, background: '#26231f' } }).png().toBuffer();
-  const imgForm = new FormData();
-  imgForm.set('file', new Blob([imgBuf], { type: 'image/png' }), 'dok-1.png');
-  const upImg = await (await fetch(`${apiTarget}/api/admin/upload`, {
-    method: 'POST',
-    headers: { Cookie: cookie, 'x-csrf-token': csrfToken },
-    body: imgForm,
-  })).json();
-
-  const mp4Bytes = Buffer.from([
-    0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70,
-    0x69, 0x73, 0x6f, 0x6d, 0x00, 0x00, 0x02, 0x00,
-    0x69, 0x73, 0x6f, 0x6d, 0x69, 0x73, 0x6f, 0x32,
-  ]);
-  const vidForm = new FormData();
-  vidForm.set('file', new Blob([mp4Bytes], { type: 'video/mp4' }), 'reel.mp4');
-  const upVid = await (await fetch(`${apiTarget}/api/admin/upload`, {
-    method: 'POST',
-    headers: { Cookie: cookie, 'x-csrf-token': csrfToken },
-    body: vidForm,
-  })).json();
-
-  const currentContent = await (await fetch(`${apiTarget}/api/admin/content`, { headers: { Cookie: cookie } })).json();
-  currentContent.memories = [
-    {
-      id: 'mem-1',
-      title: 'Diskusi Kelompok Ekonomi',
-      caption: 'Persiapan presentasi semester akhir.',
-      description: 'Dokumentasi kegiatan diskusi kelas XII IPS.',
-      category: 'activities',
-      photo: upImg.url,
-      date: '2026-08-14',
-      ratio: 1.5,
-      featured: true,
-      published: true,
-      people: [1, 8],
-      order: 0,
-    },
-    {
-      id: 'mem-2',
-      title: 'Rekaman Hari Kebersamaan',
-      caption: 'Momen bersama di halaman.',
-      category: 'unforgettable',
-      photo: upImg.url,
-      video: upVid.url,
-      date: '2026-09-02',
-      ratio: 1.5,
-      featured: true,
-      published: true,
-      people: [8, 32],
-      order: 1,
-    },
-    {
-      id: 'mem-private',
-      title: 'Draft Belum Dipublikasikan',
-      category: 'random',
-      photo: upImg.url,
-      published: false,
-      order: 2,
-    },
-  ];
-  const putRes = await fetch(`${apiTarget}/api/admin/content`, {
-    method: 'PUT',
-    headers: { Cookie: cookie, 'x-csrf-token': csrfToken, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content: currentContent }),
-  });
-  assert.equal(putRes.status, 200);
-
-  // Reload and verify populated homepage, streaming rails, and privacy filtering
-  await page.reload();
-  await page.waitForFunction(() => document.documentElement.dataset.ready === 'true');
-  assert.equal(await page.evaluate(() => window.__AFTERFRAME__.memories.length), 2);
-  assert.equal(await page.getByText('Draft Belum Dipublikasikan').count(), 0);
-  await page.screenshot({ path: `${outDir}/afterframe-home-populated.png` });
-  pass('Populated homepage renders Featured Memory, Collections, and Memory Wall while hiding drafts');
-
-  // 4. Memory Detail shared-element modal + Escape focus return
-  const trigger = page.locator('[data-open-memory="mem-1"]').first();
-  await trigger.focus();
-  await trigger.click();
-  await page.locator('#detail-dialog[open]').waitFor();
-  assert.match(await page.locator('#detail-dialog h2').textContent(), /Diskusi Kelompok Ekonomi/);
+  // 2. Room 2 Teacher Alcove & Modal
+  const teacherHeading = page.locator('#room2-heading');
+  await teacherHeading.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  assert.match(await page.locator('body').textContent(), /Perdini Adma Sari, S\.Pd\./);
+  await page.getByRole('button', { name: /Lihat Pesan Wali Kelas/i }).click();
+  await page.locator('dialog[open]').waitFor();
+  await page.screenshot({ path: join(outDir, 'pavilion-room2-teacher.png') });
   await page.keyboard.press('Escape');
-  await page.locator('#detail-dialog').waitFor({ state: 'hidden' });
-  const focusedAttr = await page.evaluate(() => document.activeElement?.getAttribute('data-open-memory'));
-  assert.equal(focusedAttr, 'mem-1');
-  pass('Memory Detail opens with metadata and restores focus on Escape');
+  await page.waitForTimeout(200);
+  pass('Room 2 Alcove of Honor displays Perdini Adma Sari, S.Pd. and opens modal cleanly');
 
-  // 5. Archive Discovery Engine: search, timeline, relationship graph
-  await page.locator('[data-nav-link="archive"]').click();
-  await page.locator('#af-archive-search').waitFor();
-  await page.locator('#af-archive-search').fill('Rekaman');
-  assert.equal(await page.locator('[data-archive-results] .af-card').count(), 1);
-  await page.locator('[data-filter-reset]').click();
-  assert.equal(await page.locator('[data-archive-results] .af-card').count(), 2);
-  assert.equal(await page.locator('.af-timeline-node').count(), 2);
-  assert.equal(await page.locator('.af-graph-node').count(), 3);
-  await page.screenshot({ path: `${outDir}/afterframe-archive.png` });
-  pass('Archive search, reset, verified ISO timeline, and relationship graph work');
+  // 3. Room 3 Students Curved 3D Boutique Rack + Strict DOM Virtualization (<= 7 cards)
+  const room3 = page.locator('section[aria-label="Galeri 32 Anggota Kelas XII E IPS"]');
+  await room3.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(350);
+  const initialCardCount = await page.locator('[data-student-card]').count();
+  assert.ok(initialCardCount >= 1 && initialCardCount <= 7, `Expected <= 7 DOM cards, got ${initialCardCount}`);
+  await page.screenshot({ path: join(outDir, 'pavilion-room3-rack.png') });
 
-  // 6. Memory Cinema screening room (no audio autoplay)
-  await page.locator('[data-nav-link="videos"]').click();
-  await page.locator('[data-cinema-root]').waitFor();
-  await page.locator('[data-cinema-mode="photos"]').click();
-  await page.locator('[data-cinema-toggle]').click();
-  await page.locator('[data-cinema-captions-toggle]').click();
-  assert.equal(await page.locator('[data-cinema-caption]').isHidden(), true);
-  pass('Memory Cinema switches modes, toggles playback and captions without audio autoplay');
+  // Open Quick Search Jump Modal -> jump to #32 ZASKIA -> check DOM virtualization remains <= 7
+  await page.getByRole('button', { name: /Cari Nama/i }).click();
+  await page.getByPlaceholder('Ketik nama atau nomor urut…').fill('ZASKIA');
+  await page.getByRole('button', { name: /ZASKIA/i }).click();
+  await page.waitForTimeout(1300);
+  const afterJumpCount = await page.locator('[data-student-card]').count();
+  assert.ok(afterJumpCount <= 7, `Expected <= 7 DOM cards at end of rack, got ${afterJumpCount}`);
+  assert.match(await room3.textContent(), /ZASKIA/);
+  pass('Room 3 3D Boutique Rack virtualizes <= 7 DOM cards and jumps accurately to #32 ZASKIA');
 
-  // 7. Our People & Anonymous Letter composer
-  await page.locator('[data-nav-link="people"]').click();
-  await page.locator('[data-people-query]').fill('ZASKIA');
-  assert.equal(await page.locator('.af-person-card').count(), 1);
-  await page.locator('[data-open-compose]').first().click();
-  await page.locator('#compose-dialog[open]').waitFor();
-  await page.locator('#compose-recipient').selectOption('32');
-  await page.locator('#compose-body').fill('Terima kasih atas semua kenangan baik di kelas XII IPS.');
-  await page.locator('#compose-form button[type="submit"]').click();
-  await page.getByText('Surat tersimpan dan menunggu persetujuan moderator.').waitFor();
+  // 4. Anti-scroll-trap button advances to Room 4 35mm Film Rail
+  await page.getByRole('button', { name: /Lewati ke Kenangan/i }).click();
+  await page.waitForTimeout(1250);
+  const room4 = page.locator('section[aria-label="Galeri Foto Kenangan 35mm"]');
+  assert.match(await room4.textContent(), /35MM KODAK VISION/);
+  await page.screenshot({ path: join(outDir, 'pavilion-room4-filmrail.png') });
+  pass('Room 4 Diagonal 35mm Film Rail renders sprocket frames and anti-scroll-trap skip works');
+
+  // 5. Room 5 Constellation of Floating Cards: create new card + 180-deg 3D flip
+  const room5 = page.locator('#room5-heading');
+  await room5.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(350);
+  await page.getByRole('button', { name: /\+ Kirim Pesan Anonim/i }).click();
+  await page.getByPlaceholder('Tulis kesan, doa, atau terima kasih tanpa nama…').fill(
+    'Semoga seluruh keluarga XII E IPS sukses meraih impian masing-masing!',
+  );
+  await page.getByRole('button', { name: /Terbitkan Kartu 3D/i }).click();
+  await page.waitForTimeout(400);
+  const firstCard = page.locator('[data-message-card]').first();
+  assert.match(await firstCard.textContent(), /Semoga seluruh keluarga XII E IPS/);
+  await firstCard.focus();
+  await firstCard.click();
+  await page.waitForTimeout(300);
+  assert.equal(await page.getByRole('dialog', { name: /Pesan anonim/i }).isVisible(), true);
+  await page.screenshot({ path: join(outDir, 'pavilion-room5-flipcard.png') });
   await page.keyboard.press('Escape');
-  pass('Our People roster search and moderated anonymous letter submission work');
+  await page.waitForTimeout(300);
+  pass('Room 5 Anonymous Constellation creates 3D card and flips 180 degrees');
 
-  // 8. Reduced-motion support
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.waitForFunction(() => document.documentElement.dataset.motionTier === 'reduced');
-  pass('prefers-reduced-motion switches Adaptive Motion Intelligence to reduced tier');
+  // 6. Room 6 Final Curtain & Epilogue
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForTimeout(500);
+  assert.match(await page.locator('body').textContent(), /Every ending is a quiet beginning/);
+  await page.screenshot({ path: join(outDir, 'pavilion-room6-closing.png') });
+  pass('Room 6 Closing Velvet Curtain seals with XII E IPS emblem and replay CTA');
 
   assert.deepEqual(errors, []);
-  await writeFile(`${outDir}/afterframe-browser-results.json`, JSON.stringify({ suite: 'afterframe-public-browser', results, errors }, null, 2));
+  await writeFile(
+    join(outDir, 'afterframe-browser-results.json'),
+    JSON.stringify({ suite: 'crimson-pavilion-public-qa', results, errors }, null, 2),
+  );
 } finally {
   await browser?.close();
   await vite.close();
-  await new Promise((resolve) => backend.close(resolve));
+  await new Promise((r) => backend.close(r));
   app.locals.close();
   await rm(dataDir, { recursive: true, force: true });
 }

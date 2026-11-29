@@ -1,41 +1,31 @@
 {
-  "suite": "isolated-admin-studio",
-  "startedAt": "2026-11-27T14:13:36.398Z",
+  "suite": "isolated-lightweight-admin",
+  "startedAt": "2026-11-29T18:10:12.504Z",
   "checks": [
     {
-      "name": "Session protection, labeled login and password visibility toggle",
+      "name": "/admin loads lightweight UI without Three.js, GSAP, or Lenis",
       "status": "pass",
-      "durationMs": 637
+      "durationMs": 985
     },
     {
-      "name": "All eight Admin Content Studio menus render cleanly",
+      "name": "Admin PIN login rejects wrong PIN and authenticates default PIN adminxiiips",
       "status": "pass",
-      "durationMs": 345
+      "durationMs": 274
     },
     {
-      "name": "Identity draft preview, beforeunload guard, and persistent save",
+      "name": "Wali Kelas WebP compression + cloud upload + save",
       "status": "pass",
-      "durationMs": 252
+      "durationMs": 495
     },
     {
-      "name": "Teacher edit and 32 official students search + WebP photo upload + crop",
+      "name": "32 Official Students tab lists exact roster and saves student quote + WebP photo",
       "status": "pass",
-      "durationMs": 382
+      "durationMs": 158
     },
     {
-      "name": "Memories Studio: add photo/video memory, tag students, and enforce publish consent toggle",
+      "name": "Foto Kenangan & Moderasi Pesan tabs add memory and hide message cleanly",
       "status": "pass",
-      "durationMs": 470
-    },
-    {
-      "name": "Anonymous message moderation workflow",
-      "status": "pass",
-      "durationMs": 243
-    },
-    {
-      "name": "Admin credential rotation works end-to-end",
-      "status": "pass",
-      "durationMs": 428
+      "durationMs": 340
     }
   ],
   "browserErrors": []

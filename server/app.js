@@ -11,6 +11,13 @@ import { InputError, validateContent, validateMessage, validateBackup } from './
 import { parsePublicOrigins } from './origins.js';
 import { normalizeContent, publicContent } from './content-model.js';
 import { inspectAudio, inspectVideo } from './media-types.js';
+import { createDefaultClassData } from '../src/data/classData.js';
+import {
+  DEFAULT_PAVILION_PIN,
+  publicPavilionView,
+  sanitizePavilionState,
+  validatePavilionMessage,
+} from './pavilion-model.js';
 
 const projectDir = fileURLToPath(new URL('../', import.meta.url));
 const twelveMB = 12 * 1024 * 1024;
@@ -39,7 +46,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || join(projectDir, '
     res.setHeader('Referrer-Policy', 'same-origin');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-    if (production) res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+    if (production) res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https://xii-ips.fahmigambutt.workers.dev; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
     if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.headers.origin) {
       let origin;
@@ -54,6 +61,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || join(projectDir, '
     next();
   });
   app.use('/api/admin/restore', authenticated, express.json({ limit: '120mb', type: 'application/json' }));
+  app.use('/api/pavilion', express.json({ limit: '8mb', type: 'application/json' }));
   app.use(express.json({ limit: '512kb', type: 'application/json' }));
 
   function rateLimit(req, label, limit, windowMS) {
@@ -157,7 +165,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || join(projectDir, '
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: twelveMB, files: 1, fields: 2 }, fileFilter(req, file, cb) {
     cb(null, ['image/jpeg', 'image/png', 'image/webp', 'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'application/ogg', 'video/mp4', 'video/webm'].includes(file.mimetype));
   } });
-  app.post('/api/admin/upload', upload.single('file'), async (req, res) => {
+  async function handleMediaUpload(req, res) {
     if (!req.file) throw new InputError('Pilih JPEG, PNG, WebP, MP4, WebM, MP3, WAV, atau OGG (maksimal 12 MB).');
     let buffer, type;
     if (req.file.mimetype.startsWith('image/')) {
@@ -181,7 +189,74 @@ export function createApp({ dataDir = process.env.DATA_DIR || join(projectDir, '
     await writeFile(join(uploadsDir, name), buffer, { flag: 'wx', mode: 0o600 });
     db.prepare('INSERT INTO assets (name,mime,bytes,created_at) VALUES (?,?,?,?)').run(name, type.mime, buffer.length, new Date(now()).toISOString());
     res.status(201).json({ url: `/uploads/${name}`, bytes: buffer.length, mime: type.mime });
+  }
+
+  function getPavilionPin() {
+    const row = db.prepare("SELECT value FROM metadata WHERE key = 'pavilion-pin'").get();
+    return row?.value || process.env.ADMIN_PIN || DEFAULT_PAVILION_PIN;
+  }
+  function requirePavilionPin(req) {
+    const provided = String(req.headers['x-admin-pin'] || '').trim();
+    if (!provided || provided !== getPavilionPin()) throw new InputError('PIN/Password admin tidak sesuai.', 401);
+  }
+  function loadPavilion() {
+    const row = db.prepare("SELECT value FROM metadata WHERE key = 'pavilion-state'").get();
+    if (!row?.value) return createDefaultClassData();
+    try { return sanitizePavilionState(JSON.parse(row.value)); }
+    catch { return createDefaultClassData(); }
+  }
+  function savePavilion(state) {
+    db.prepare("INSERT INTO metadata (key,value) VALUES ('pavilion-state',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify(state));
+    return state;
+  }
+
+  app.get('/api/pavilion', (req, res) => {
+    const state = loadPavilion();
+    if (req.query.admin === '1') {
+      requirePavilionPin(req);
+      return res.json(state);
+    }
+    res.json(publicPavilionView(state));
   });
+  app.post('/api/pavilion/verify-pin', (req, res) => {
+    rateLimit(req, 'pavilion-login', Math.max(loginLimit, 8), 15 * 60 * 1000);
+    const pin = String(req.body?.pin || '').trim();
+    if (!pin || pin !== getPavilionPin()) throw new InputError('PIN/Password salah.', 401);
+    db.prepare('DELETE FROM rate_limits WHERE key=?').run(`pavilion-login:${ipKey(req)}`);
+    res.json({ ok: true });
+  });
+  app.post('/api/pavilion/change-pin', (req, res) => {
+    rateLimit(req, 'pavilion-pin', 5, 15 * 60 * 1000);
+    const currentPin = String(req.body?.currentPin || req.headers['x-admin-pin'] || '').trim();
+    if (!currentPin || currentPin !== getPavilionPin()) throw new InputError('PIN/Password saat ini salah.', 401);
+    const newPin = String(req.body?.newPin || '').trim();
+    if (newPin.length < 4 || newPin.length > 64) throw new InputError('PIN/Password baru harus 4–64 karakter.');
+    db.prepare("INSERT INTO metadata (key,value) VALUES ('pavilion-pin',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(newPin);
+    db.prepare('DELETE FROM rate_limits WHERE key=?').run(`pavilion-pin:${ipKey(req)}`);
+    res.json({ ok: true });
+  });
+  app.put('/api/pavilion', (req, res) => {
+    requirePavilionPin(req);
+    const current = loadPavilion();
+    const next = sanitizePavilionState(req.body?.data);
+    next.version = (Number(current.version) || 1) + 1;
+    res.json(savePavilion(next));
+  });
+  app.post('/api/pavilion/messages', (req, res) => {
+    rateLimit(req, 'pavilion-msg', Math.max(messageLimit, 8), 10 * 60 * 1000);
+    const message = validatePavilionMessage(req.body);
+    const current = loadPavilion();
+    current.messages = [message, ...(current.messages || [])].slice(0, 500);
+    current.version = (Number(current.version) || 1) + 1;
+    savePavilion(current);
+    res.status(201).json({ message });
+  });
+  app.post('/api/pavilion/upload', (req, res, next) => {
+    requirePavilionPin(req);
+    next();
+  }, upload.single('file'), handleMediaUpload);
+
+  app.post('/api/admin/upload', upload.single('file'), handleMediaUpload);
 
   app.get('/api/admin/backup', async (req, res) => {
     const rows = db.prepare('SELECT name,bytes FROM assets ORDER BY name').all();
