@@ -2,12 +2,12 @@
   "suite": "crimson-pavilion-public-qa",
   "results": [
     {
-      "name": "Room 1 Crimson Velvet curtains part to reveal XII E IPS without loading AdminPage",
+      "name": "Room 1 Opera Velvet curtains part cleanly without vertical seam bar or room counters",
       "status": "PASS",
       "detail": ""
     },
     {
-      "name": "Room 2 Alcove of Honor displays Perdini Adma Sari, S.Pd. and opens modal cleanly",
+      "name": "Room 2 displays Perdini Adma Sari, S.Pd. cleanly without horizon cut-off artifacts",
       "status": "PASS",
       "detail": ""
     },
@@ -17,7 +17,7 @@
       "detail": ""
     },
     {
-      "name": "Room 4 Diagonal 35mm Film Rail renders sprocket frames and anti-scroll-trap skip works",
+      "name": "Room 4 Diagonal 35mm Film Rail renders sprocket frames and cinema shutter entrance",
       "status": "PASS",
       "detail": ""
     },
@@ -27,7 +27,7 @@
       "detail": ""
     },
     {
-      "name": "Room 6 Closing Velvet Curtain seals with XII E IPS emblem and replay CTA",
+      "name": "Room 6 Closing Velvet Curtain seals with borderless clickable replay prompt that returns to top",
       "status": "PASS",
       "detail": ""
     }

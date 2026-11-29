@@ -20,11 +20,11 @@ gsap.registerPlugin(ScrollTrigger);
 
 export default function ShowcasePage() {
   const [data, setData] = useState(() => readLocalSnapshot());
-  const [activeRoom, setActiveRoom] = useState(1);
-  const [scrollProgress, setScrollProgress] = useState(0);
 
   const spaceEngineRef = useRef(null);
   const lenisRef = useRef(null);
+  const progressBarRef = useRef(null);
+  const scrollHintRef = useRef(null);
 
   useEffect(() => {
     let alive = true;
@@ -41,17 +41,25 @@ export default function ShowcasePage() {
   useEffect(() => {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const lenis = new Lenis({
-      duration: prefersReduced ? 0.01 : 1.25,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      lerp: prefersReduced ? 1 : 0.082,
       smoothWheel: !prefersReduced,
-      touchMultiplier: 1.5,
+      wheelMultiplier: 0.92,
+      touchMultiplier: 1.35,
     });
     lenisRef.current = lenis;
 
     lenis.on('scroll', (e) => {
       ScrollTrigger.update();
-      const prog = Number(e.progress) || 0;
-      setScrollProgress(prog);
+      const prog = Math.max(0, Math.min(1, Number(e.progress) || 0));
+
+      // Direct GPU-composited DOM updates — zero React re-renders during scroll
+      if (progressBarRef.current) {
+        progressBarRef.current.style.transform = `scaleX(${prog.toFixed(4)})`;
+      }
+      if (scrollHintRef.current) {
+        const hintOpacity = prog < 0.028 ? 0.92 * (1 - prog / 0.028) : 0;
+        scrollHintRef.current.style.opacity = hintOpacity.toFixed(3);
+      }
       if (spaceEngineRef.current) {
         spaceEngineRef.current.setScroll(prog, e.velocity);
       }
@@ -81,14 +89,13 @@ export default function ShowcasePage() {
 
   const scrollToY = useCallback((targetY) => {
     if (lenisRef.current) {
-      lenisRef.current.scrollTo(targetY, { duration: 1.1 });
+      lenisRef.current.scrollTo(targetY, {
+        duration: 1.25,
+        easing: (t) => 1 - Math.pow(1 - t, 4),
+      });
     } else {
       window.scrollTo({ top: targetY, behavior: 'smooth' });
     }
-  }, []);
-
-  const handleEnterRoom = useCallback((roomNum) => {
-    setActiveRoom(roomNum);
   }, []);
 
   const handleAddMessage = useCallback(async (payload) => {
@@ -109,36 +116,25 @@ export default function ShowcasePage() {
 
       <PersistentHUD
         classNameTitle={data.meta?.className || 'XII E IPS'}
-        activeRoom={activeRoom}
-        scrollProgress={scrollProgress}
         audioUrl={data.meta?.audioUrl || ''}
+        progressBarRef={progressBarRef}
+        scrollHintRef={scrollHintRef}
       />
 
       <main className="relative z-10">
-        <Room1Opening meta={data.meta} onEnterRoom={handleEnterRoom} />
-        <Room2Teacher teacher={data.teacher} onEnterRoom={handleEnterRoom} />
-        <Room3StudentsRack
-          students={data.students}
-          scrollToY={scrollToY}
-          onEnterRoom={handleEnterRoom}
-        />
-        <Room4MemoriesRail
-          memories={data.memories}
-          scrollToY={scrollToY}
-          onEnterRoom={handleEnterRoom}
-        />
+        <Room1Opening meta={data.meta} />
+        <Room2Teacher teacher={data.teacher} />
+        <Room3StudentsRack students={data.students} scrollToY={scrollToY} />
+        <Room4MemoriesRail memories={data.memories} scrollToY={scrollToY} />
         <Room5Anonymous
           messages={data.messages}
           students={data.students}
           teacherName={data.teacher?.name}
           onAddMessage={handleAddMessage}
-          onEnterRoom={handleEnterRoom}
         />
         <Room6Closing
           closing={data.closing}
-          classNameTitle={data.meta?.className || 'XII E IPS'}
           onReplay={handleReplay}
-          onEnterRoom={handleEnterRoom}
         />
       </main>
     </div>

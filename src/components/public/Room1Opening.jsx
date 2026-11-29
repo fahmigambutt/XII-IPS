@@ -1,16 +1,20 @@
 import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import TheatricalCurtains from './TheatricalCurtains.jsx';
 
 gsap.registerPlugin(ScrollTrigger);
 
-export default function Room1Opening({ meta, onEnterRoom }) {
+export default function Room1Opening({ meta }) {
   const sectionRef = useRef(null);
-  const leftCurtainRef = useRef(null);
-  const rightCurtainRef = useRef(null);
-  const seamGlowRef = useRef(null);
+  const leftMainRef = useRef(null);
+  const rightMainRef = useRef(null);
+  const leftInnerRef = useRef(null);
+  const rightInnerRef = useRef(null);
+  const glowRef = useRef(null);
   const welcomeRef = useRef(null);
   const titleGroupRef = useRef(null);
+  const hairlineRef = useRef(null);
 
   useEffect(() => {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -19,67 +23,90 @@ export default function Room1Opening({ meta, onEnterRoom }) {
         scrollTrigger: {
           trigger: sectionRef.current,
           start: 'top top',
-          end: '+=220%',
+          end: '+=240%',
           pin: true,
-          scrub: prefersReduced ? false : 0.55,
+          scrub: prefersReduced ? false : 0.85,
           anticipatePin: 1,
-          onEnter: () => onEnterRoom?.(1),
-          onEnterBack: () => onEnterRoom?.(1),
         },
       });
 
-      // Phase 0% -> 35%: Realistic Crimson Velvet Curtains part with subtle fabric sway
+      // Phase 0% -> 38%: Multi-plane Opera Velvet Curtains part with organic fabric gather
       tl.fromTo(
-        leftCurtainRef.current,
-        { xPercent: 0, skewX: 0, scaleX: 1 },
-        { xPercent: -103, skewX: -4, scaleX: 0.92, duration: 0.35, ease: 'power2.inOut' },
+        leftMainRef.current,
+        { xPercent: 0, scaleX: 1 },
+        { xPercent: -102, scaleX: 0.86, duration: 0.38, ease: 'power2.inOut' },
         0,
       )
         .fromTo(
-          rightCurtainRef.current,
-          { xPercent: 0, skewX: 0, scaleX: 1 },
-          { xPercent: 103, skewX: 4, scaleX: 0.92, duration: 0.35, ease: 'power2.inOut' },
+          rightMainRef.current,
+          { xPercent: 0, scaleX: 1 },
+          { xPercent: 102, scaleX: 0.86, duration: 0.38, ease: 'power2.inOut' },
           0,
         )
         .fromTo(
-          seamGlowRef.current,
-          { opacity: 0.85, scaleX: 1 },
-          { opacity: 0, scaleX: 18, duration: 0.32, ease: 'power2.out' },
+          leftInnerRef.current,
+          { xPercent: 0, scaleX: 1, opacity: 0.95 },
+          { xPercent: -104, scaleX: 0.9, opacity: 0, duration: 0.44, ease: 'power2.out' },
+          0.02,
+        )
+        .fromTo(
+          rightInnerRef.current,
+          { xPercent: 0, scaleX: 1, opacity: 0.95 },
+          { xPercent: 104, scaleX: 0.9, opacity: 0, duration: 0.44, ease: 'power2.out' },
+          0.02,
+        )
+        .fromTo(
+          glowRef.current,
+          { opacity: 0.9, scale: 0.85 },
+          { opacity: 0, scale: 1.35, duration: 0.38, ease: 'power2.out' },
           0,
         );
 
-      // Phase 35% -> 68%: "WELCOME TO CLASS" Z-Axis Fly-Through
+      // Phase 32% -> 64%: Pure GPU Z-Axis "WELCOME TO CLASS" Glide (no blur rasterization jank)
       tl.fromTo(
         welcomeRef.current,
-        { scale: 0.78, opacity: 0, filter: 'blur(6px)' },
-        { scale: 1.15, opacity: 1, filter: 'blur(0px)', duration: 0.15, ease: 'power2.out' },
-        0.33,
+        { scale: 0.84, opacity: 0, y: 12 },
+        { scale: 1.06, opacity: 1, y: 0, duration: 0.14, ease: 'power2.out' },
+        0.31,
       ).to(
         welcomeRef.current,
         {
-          scale: prefersReduced ? 1.3 : 4.5,
+          scale: prefersReduced ? 1.18 : 2.65,
           opacity: 0,
-          filter: prefersReduced ? 'blur(0px)' : 'blur(12px)',
-          duration: 0.2,
+          y: -10,
+          duration: 0.18,
           ease: 'power2.in',
         },
-        0.48,
+        0.46,
       );
 
-      // Phase 68% -> 100%: "XII E IPS" Majestic Focus Reveal
+      // Phase 62% -> 88%: Majestic "XII E IPS" Architectural Reveal
       tl.fromTo(
         titleGroupRef.current,
-        { scale: 0.88, opacity: 0, filter: 'blur(10px)', y: 18 },
-        { scale: 1, opacity: 1, filter: 'blur(0px)', y: 0, duration: 0.28, ease: 'power3.out' },
-        0.68,
+        { scale: 0.9, opacity: 0, y: 28 },
+        { scale: 1, opacity: 1, y: 0, duration: 0.24, ease: 'power3.out' },
+        0.61,
+      ).fromTo(
+        hairlineRef.current,
+        { scaleX: 0, opacity: 0 },
+        { scaleX: 1, opacity: 1, duration: 0.2, ease: 'power3.out' },
+        0.66,
       );
+
+      // Phase 88% -> 100%: Seamless Spatial Recede Handoff into Room 2
+      if (!prefersReduced) {
+        tl.to(
+          titleGroupRef.current,
+          { scale: 0.93, y: -34, opacity: 0.18, duration: 0.12, ease: 'power2.in' },
+          0.88,
+        );
+      }
     }, sectionRef);
 
     return () => ctx.revert();
-  }, [onEnterRoom]);
+  }, []);
 
   const classNameText = meta?.className || 'XII E IPS';
-  const pavilionSub = meta?.pavilionTitle || 'THE CRIMSON PAVILION';
   const cohortYear = meta?.cohortYear || 'CLASS OF 2027';
 
   return (
@@ -88,11 +115,12 @@ export default function Room1Opening({ meta, onEnterRoom }) {
       aria-label="Pembukaan XII E IPS"
       className="relative h-screen w-full overflow-hidden flex items-center justify-center select-none"
     >
-      {/* Ambient Crimson Halo Behind Main Title */}
+      {/* Diffused Crimson Stage Aura (fades cleanly before edges) */}
       <div
-        className="absolute w-[75vw] max-w-[680px] aspect-square rounded-full pointer-events-none opacity-55"
+        className="absolute w-[78vw] max-w-[720px] aspect-square rounded-full pointer-events-none opacity-55"
         style={{
-          background: 'radial-gradient(circle, rgba(158,17,36,0.34) 0%, rgba(92,7,17,0.12) 48%, transparent 72%)',
+          background:
+            'radial-gradient(circle, rgba(158,17,36,0.3) 0%, rgba(92,7,17,0.11) 46%, transparent 70%)',
         }}
         aria-hidden="true"
       />
@@ -102,63 +130,51 @@ export default function Room1Opening({ meta, onEnterRoom }) {
         ref={welcomeRef}
         className="absolute inset-0 flex items-center justify-center pointer-events-none px-4 opacity-0 will-change-transform"
       >
-        <p className="font-display text-sm sm:text-xl md:text-3xl text-[#D6B98C] tracking-[0.45em] uppercase text-center">
+        <p className="font-display text-sm sm:text-xl md:text-3xl text-[#D6B98C] tracking-[0.46em] uppercase text-center">
           WELCOME TO CLASS
         </p>
       </div>
 
-      {/* Phase 3: Majestic Class Reveal + Subtle Floor Reflection */}
+      {/* Phase 3: Majestic Class Reveal + Floor Reflection */}
       <div
         ref={titleGroupRef}
         className="relative z-10 flex flex-col items-center text-center px-6 opacity-0 will-change-transform"
       >
-        <p className="text-[10px] sm:text-xs tracking-[0.42em] uppercase text-[#D6B98C] mb-4">
-          {pavilionSub} · {cohortYear}
+        <p className="text-[10px] sm:text-xs tracking-[0.44em] uppercase text-[#D6B98C]/90 mb-4">
+          {cohortYear}
         </p>
 
-        <h1 className="font-display text-5xl sm:text-7xl md:text-8xl lg:text-9xl tracking-[0.14em] text-[#F4EFEA] drop-shadow-[0_10px_40px_rgba(158,17,36,0.55)]">
+        <h1 className="font-display text-5xl sm:text-7xl md:text-8xl lg:text-9xl tracking-[0.15em] text-[#F4EFEA] drop-shadow-[0_12px_45px_rgba(158,17,36,0.52)]">
           {classNameText}
         </h1>
 
         {/* Architectural Floor Reflection */}
         <div
           aria-hidden="true"
-          className="font-display text-5xl sm:text-7xl md:text-8xl lg:text-9xl tracking-[0.14em] text-[#D6B98C]/20 select-none pointer-events-none -mt-2 sm:-mt-4 scale-y-[-0.42] blur-[1.5px]"
+          className="font-display text-5xl sm:text-7xl md:text-8xl lg:text-9xl tracking-[0.15em] text-[#D6B98C]/20 select-none pointer-events-none -mt-2 sm:-mt-4 scale-y-[-0.4]"
           style={{
-            maskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.55), transparent 78%)',
-            WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.55), transparent 78%)',
+            maskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.48), transparent 76%)',
+            WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.48), transparent 76%)',
           }}
         >
           {classNameText}
         </div>
 
-        <p className="font-serif italic text-base sm:text-xl text-[#F4EFEA]/80 max-w-md mt-3">
+        <div ref={hairlineRef} className="pavilion-hairline w-40 sm:w-56 my-4 origin-center" />
+
+        <p className="font-serif italic text-base sm:text-xl text-[#F4EFEA]/82 max-w-md">
           “Sebuah ruang abadi untuk tiga puluh dua cerita yang pernah melangkah bersama.”
         </p>
       </div>
 
-      {/* Center Golden-Crimson Light Leak Between Closed Curtains */}
-      <div
-        ref={seamGlowRef}
-        aria-hidden="true"
-        className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-[4px] z-20 pointer-events-none"
-        style={{
-          background:
-            'linear-gradient(180deg, transparent 0%, rgba(214,185,140,0.85) 28%, rgba(158,17,36,0.95) 52%, rgba(214,185,140,0.85) 75%, transparent 100%)',
-          boxShadow: '0 0 38px 10px rgba(158, 17, 36, 0.72), 0 0 18px 3px rgba(214, 185, 140, 0.55)',
-        }}
-      />
-
-      {/* Left & Right 3D Pleated Crimson Velvet Curtains */}
-      <div
-        ref={leftCurtainRef}
-        aria-hidden="true"
-        className="velvet-curtain-left absolute inset-y-0 left-0 w-[51%] z-30 pointer-events-none"
-      />
-      <div
-        ref={rightCurtainRef}
-        aria-hidden="true"
-        className="velvet-curtain-right absolute inset-y-0 right-0 w-[51%] z-30 pointer-events-none"
+      {/* Multi-Layered Opera Velvet Curtains */}
+      <TheatricalCurtains
+        leftMainRef={leftMainRef}
+        rightMainRef={rightMainRef}
+        leftInnerRef={leftInnerRef}
+        rightInnerRef={rightInnerRef}
+        glowRef={glowRef}
+        zIndexClass="z-30"
       />
     </section>
   );

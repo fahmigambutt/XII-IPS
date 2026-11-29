@@ -1,14 +1,14 @@
 {
   "status": "PASS",
   "soundBox": {
-    "x": 276,
-    "y": 15.5,
-    "width": 46,
+    "x": 274,
+    "y": 17.5,
+    "width": 48,
     "height": 44
   },
   "adminBox": {
     "x": 330,
-    "y": 15.5,
+    "y": 17.5,
     "width": 44,
     "height": 44
   }

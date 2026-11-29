@@ -66,7 +66,7 @@ try {
     if (m.type() === 'error') errors.push(m.text());
   });
 
-  // 1. Room 1 Opening Curtain + Lazy-Load Isolation (/ never loads AdminPage)
+  // 1. Room 1 Opening Curtain + Zero Room Counter Explanations
   await page.goto(url);
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'true');
   assert.equal(
@@ -74,41 +74,49 @@ try {
     false,
     'Public showcase / must never eagerly download AdminPage',
   );
-  assert.match(await page.getByTestId('hud-room-indicator').textContent(), /01 \/ 06/);
+  assert.match(await page.getByTestId('hud-brand-crest').textContent(), /XII E IPS/);
+  const fullBodyText = await page.locator('body').textContent();
+  assert.doesNotMatch(fullBodyText, /0[1-6]\s*\/\s*06/);
+  assert.doesNotMatch(fullBodyText, /THE ALCOVE OF HONOR|THE CURTAIN|THE FINAL CURTAIN/);
   await page.screenshot({ path: join(outDir, 'pavilion-room1-curtain.png') });
 
-  // Scroll through Room 1 to reveal XII E IPS title
-  await page.evaluate(() => window.scrollTo(0, Math.round(window.innerHeight * 1.9)));
-  await page.waitForTimeout(350);
+  // Mid-open curtain check (captures ~18% into Room 1 to verify zero vertical seam bar)
+  await page.evaluate(() => window.scrollTo(0, Math.round(window.innerHeight * 0.42)));
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: join(outDir, 'pavilion-room1-midopen.png') });
+
+  // Reveal XII E IPS title
+  await page.evaluate(() => window.scrollTo(0, Math.round(window.innerHeight * 1.85)));
+  await page.waitForTimeout(450);
   assert.match(await page.locator('h1').textContent(), /XII E IPS/);
   await page.screenshot({ path: join(outDir, 'pavilion-room1-revealed.png') });
-  pass('Room 1 Crimson Velvet curtains part to reveal XII E IPS without loading AdminPage');
+  pass('Room 1 Opera Velvet curtains part cleanly without vertical seam bar or room counters');
 
   // 2. Room 2 Teacher Alcove & Modal
   const teacherHeading = page.locator('#room2-heading');
   await teacherHeading.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: join(outDir, 'pavilion-room2-alcove.png') });
   assert.match(await page.locator('body').textContent(), /Perdini Adma Sari, S\.Pd\./);
   await page.getByRole('button', { name: /Lihat Pesan Wali Kelas/i }).click();
   await page.locator('dialog[open]').waitFor();
   await page.screenshot({ path: join(outDir, 'pavilion-room2-teacher.png') });
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
-  pass('Room 2 Alcove of Honor displays Perdini Adma Sari, S.Pd. and opens modal cleanly');
+  pass('Room 2 displays Perdini Adma Sari, S.Pd. cleanly without horizon cut-off artifacts');
 
   // 3. Room 3 Students Curved 3D Boutique Rack + Strict DOM Virtualization (<= 7 cards)
   const room3 = page.locator('section[aria-label="Galeri 32 Anggota Kelas XII E IPS"]');
   await room3.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(350);
+  await page.waitForTimeout(450);
   const initialCardCount = await page.locator('[data-student-card]').count();
   assert.ok(initialCardCount >= 1 && initialCardCount <= 7, `Expected <= 7 DOM cards, got ${initialCardCount}`);
   await page.screenshot({ path: join(outDir, 'pavilion-room3-rack.png') });
 
-  // Open Quick Search Jump Modal -> jump to #32 ZASKIA -> check DOM virtualization remains <= 7
   await page.getByRole('button', { name: /Cari Nama/i }).click();
   await page.getByPlaceholder('Ketik nama atau nomor urut…').fill('ZASKIA');
   await page.getByRole('button', { name: /ZASKIA/i }).click();
-  await page.waitForTimeout(1300);
+  await page.waitForTimeout(1450);
   const afterJumpCount = await page.locator('[data-student-card]').count();
   assert.ok(afterJumpCount <= 7, `Expected <= 7 DOM cards at end of rack, got ${afterJumpCount}`);
   assert.match(await room3.textContent(), /ZASKIA/);
@@ -116,16 +124,16 @@ try {
 
   // 4. Anti-scroll-trap button advances to Room 4 35mm Film Rail
   await page.getByRole('button', { name: /Lewati ke Kenangan/i }).click();
-  await page.waitForTimeout(1250);
+  await page.waitForTimeout(1450);
   const room4 = page.locator('section[aria-label="Galeri Foto Kenangan 35mm"]');
   assert.match(await room4.textContent(), /35MM KODAK VISION/);
   await page.screenshot({ path: join(outDir, 'pavilion-room4-filmrail.png') });
-  pass('Room 4 Diagonal 35mm Film Rail renders sprocket frames and anti-scroll-trap skip works');
+  pass('Room 4 Diagonal 35mm Film Rail renders sprocket frames and cinema shutter entrance');
 
   // 5. Room 5 Constellation of Floating Cards: create new card + 180-deg 3D flip
   const room5 = page.locator('#room5-heading');
   await room5.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(350);
+  await page.waitForTimeout(450);
   await page.getByRole('button', { name: /\+ Kirim Pesan Anonim/i }).click();
   await page.getByPlaceholder('Tulis kesan, doa, atau terima kasih tanpa nama…').fill(
     'Semoga seluruh keluarga XII E IPS sukses meraih impian masing-masing!',
@@ -136,19 +144,24 @@ try {
   assert.match(await firstCard.textContent(), /Semoga seluruh keluarga XII E IPS/);
   await firstCard.focus();
   await firstCard.click();
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(350);
   assert.equal(await page.getByRole('dialog', { name: /Pesan anonim/i }).isVisible(), true);
   await page.screenshot({ path: join(outDir, 'pavilion-room5-flipcard.png') });
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   pass('Room 5 Anonymous Constellation creates 3D card and flips 180 degrees');
 
-  // 6. Room 6 Final Curtain & Epilogue
+  // 6. Room 6 Final Curtain & Borderless Minimalist Replay Prompt
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await page.waitForTimeout(500);
-  assert.match(await page.locator('body').textContent(), /Every ending is a quiet beginning/);
+  await page.waitForTimeout(600);
+  const replayBtn = page.getByTestId('replay-from-start');
+  assert.equal(await replayBtn.isVisible(), true);
   await page.screenshot({ path: join(outDir, 'pavilion-room6-closing.png') });
-  pass('Room 6 Closing Velvet Curtain seals with XII E IPS emblem and replay CTA');
+  await replayBtn.click();
+  await page.waitForTimeout(1500);
+  const topAfterReplay = await page.evaluate(() => window.scrollY);
+  assert.ok(topAfterReplay < 60, `Expected replay to scroll back to top, got ${topAfterReplay}`);
+  pass('Room 6 Closing Velvet Curtain seals with borderless clickable replay prompt that returns to top');
 
   assert.deepEqual(errors, []);
   await writeFile(

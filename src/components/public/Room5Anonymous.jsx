@@ -8,17 +8,20 @@ gsap.registerPlugin(ScrollTrigger);
 
 const THEME_STYLES = {
   Crimson: {
-    front: 'bg-gradient-to-br from-[#42060f]/88 via-[#1b0509]/90 to-[#090406]/95 border-[#9E1124]/55',
+    front:
+      'bg-gradient-to-br from-[#450710]/90 via-[#1a0509]/92 to-[#080305]/96 border-[#9E1124]/55',
     back: 'bg-gradient-to-br from-[#5C0711] via-[#24050a] to-[#0a0406] border-[#D6B98C]/65',
     badge: 'bg-[#9E1124]/35 text-[#F4EFEA] border-[#D6B98C]/35',
   },
   Gold: {
-    front: 'bg-gradient-to-br from-[#2d2111]/88 via-[#16110a]/90 to-[#080604]/95 border-[#D6B98C]/55',
+    front:
+      'bg-gradient-to-br from-[#2f2211]/90 via-[#16110a]/92 to-[#080604]/96 border-[#D6B98C]/55',
     back: 'bg-gradient-to-br from-[#3a2a14] via-[#1b140b] to-[#090705] border-[#D6B98C]/80',
     badge: 'bg-[#D6B98C]/20 text-[#D6B98C] border-[#D6B98C]/45',
   },
   Obsidian: {
-    front: 'bg-gradient-to-br from-[#16141b]/88 via-[#0d0b10]/90 to-[#050304]/95 border-white/20',
+    front:
+      'bg-gradient-to-br from-[#17141c]/90 via-[#0d0b10]/92 to-[#050304]/96 border-white/20',
     back: 'bg-gradient-to-br from-[#1f1c26] via-[#100e14] to-[#050304] border-[#D6B98C]/55',
     badge: 'bg-white/10 text-[#F4EFEA] border-white/20',
   },
@@ -29,9 +32,11 @@ export default function Room5Anonymous({
   students = [],
   teacherName = 'Perdini Adma Sari, S.Pd.',
   onAddMessage,
-  onEnterRoom,
 }) {
   const sectionRef = useRef(null);
+  const headerRef = useRef(null);
+  const horizonRef = useRef(null);
+  const gridRef = useRef(null);
   const [recipientFilter, setRecipientFilter] = useState('ALL');
   const [activeCard, setActiveCard] = useState(null);
   const [flipped, setFlipped] = useState(false);
@@ -43,19 +48,6 @@ export default function Room5Anonymous({
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      ScrollTrigger.create({
-        trigger: sectionRef.current,
-        start: 'top 55%',
-        end: 'bottom 45%',
-        onEnter: () => onEnterRoom?.(5),
-        onEnterBack: () => onEnterRoom?.(5),
-      });
-    }, sectionRef);
-    return () => ctx.revert();
-  }, [onEnterRoom]);
-
   const recipientOptions = useMemo(() => {
     return ['Untuk Semua', teacherName, ...students.map((s) => s.name)];
   }, [students, teacherName]);
@@ -65,6 +57,88 @@ export default function Room5Anonymous({
     if (recipientFilter === 'ALL') return publicList.slice(0, 20);
     return publicList.filter((m) => m.recipient === recipientFilter).slice(0, 20);
   }, [messages, recipientFilter]);
+
+  useEffect(() => {
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return undefined;
+
+    const ctx = gsap.context(() => {
+      // Smooth Architectural Header + 3D Constellation Card-Deal Entrance
+      gsap.fromTo(
+        horizonRef.current,
+        { scaleX: 0, opacity: 0 },
+        {
+          scaleX: 1,
+          opacity: 1,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: 'top 85%',
+            end: 'top 42%',
+            scrub: 0.7,
+          },
+        },
+      );
+
+      gsap.fromTo(
+        headerRef.current,
+        { y: 36, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: 'top 82%',
+            end: 'top 40%',
+            scrub: 0.7,
+          },
+        },
+      );
+
+      const slots = gsap.utils.toArray('[data-constellation-slot]', gridRef.current).slice(0, 8);
+      if (slots.length) {
+        gsap.fromTo(
+          slots,
+          { y: 52, rotateX: 15, scale: 0.92, opacity: 0 },
+          {
+            y: 0,
+            rotateX: 0,
+            scale: 1,
+            opacity: 1,
+            duration: 0.65,
+            stagger: 0.055,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: gridRef.current,
+              start: 'top 84%',
+              once: true,
+            },
+          },
+        );
+      }
+
+      // Spatial Recede Handoff into Room 6 Final Curtain
+      gsap.fromTo(
+        sectionRef.current,
+        { scale: 1, opacity: 1 },
+        {
+          scale: 0.95,
+          opacity: 0.28,
+          ease: 'power2.in',
+          immediateRender: false,
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: 'bottom 58%',
+            end: 'bottom top',
+            scrub: 0.75,
+          },
+        },
+      );
+    }, sectionRef);
+
+    return () => ctx.revert();
+  }, []);
 
   const openFlipCard = (card) => {
     setActiveCard(card);
@@ -107,22 +181,24 @@ export default function Room5Anonymous({
     <section
       ref={sectionRef}
       aria-labelledby="room5-heading"
-      className="relative min-h-screen w-full py-24 px-4 sm:px-8 flex flex-col justify-between"
+      className="relative min-h-screen w-full py-28 px-4 sm:px-8 flex flex-col justify-between will-change-transform"
     >
       <div className="max-w-6xl w-full mx-auto z-10">
-        {/* Header + Filter + Compose Action */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+        <div ref={horizonRef} className="pavilion-hairline w-full mb-10 origin-left" />
+
+        {/* Header + Filter + Compose Action (Clean — zero room counter explanation) */}
+        <div
+          ref={headerRef}
+          className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 will-change-transform"
+        >
           <div>
-            <p className="text-[11px] tracking-[0.38em] uppercase text-[#D6B98C] mb-2">
-              05 / 06 — THE CONSTELLATION OF FLOATING CARDS
-            </p>
             <h2
               id="room5-heading"
-              className="font-display text-2xl sm:text-3xl md:text-4xl tracking-[0.14em] text-[#F4EFEA]"
+              className="font-display text-2xl sm:text-3xl md:text-4xl tracking-[0.16em] text-[#F4EFEA]"
             >
               PESAN TANPA NAMA
             </h2>
-            <p className="font-serif italic text-base sm:text-lg text-[#F4EFEA]/75 mt-1">
+            <p className="font-serif italic text-base sm:text-lg text-[#F4EFEA]/75 mt-1.5">
               Ketuk kartu untuk membalik 180° dan membaca surat secara utuh.
             </p>
           </div>
@@ -132,7 +208,7 @@ export default function Room5Anonymous({
               aria-label="Filter penerima pesan"
               value={recipientFilter}
               onChange={(e) => setRecipientFilter(e.target.value)}
-              className="min-h-[42px] px-4 py-2 rounded-full pavilion-glass text-xs tracking-wider text-[#F4EFEA] focus:outline-none focus:border-[#D6B98C] max-w-[230px]"
+              className="pavilion-pill min-h-[44px] px-4 py-2 rounded-full text-xs tracking-wider text-[#F4EFEA] focus:outline-none max-w-[235px] cursor-pointer"
             >
               <option value="ALL" className="bg-[#0b0708]">
                 Semua Pesan ({messages.filter((m) => !m.hidden).length})
@@ -147,7 +223,7 @@ export default function Room5Anonymous({
             <button
               type="button"
               onClick={() => setComposeOpen(true)}
-              className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#9E1124] hover:bg-[#b5152b] border border-[#D6B98C]/55 text-xs tracking-[0.2em] uppercase text-[#F4EFEA] shadow-[0_10px_30px_rgba(158,17,36,0.45)] transition cursor-pointer"
+              className="pavilion-cta min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs tracking-[0.2em] uppercase text-[#F4EFEA] cursor-pointer"
             >
               <MessageSquarePlus className="w-4 h-4 text-[#D6B98C]" />
               <span>+ Kirim Pesan Anonim</span>
@@ -167,50 +243,57 @@ export default function Room5Anonymous({
                 if (recipientFilter !== 'ALL') setRecipient(recipientFilter);
                 setComposeOpen(true);
               }}
-              className="mt-4 inline-flex items-center gap-2 px-5 py-2 rounded-full border border-[#D6B98C]/50 text-xs tracking-[0.2em] uppercase text-[#D6B98C] hover:bg-[#D6B98C]/15 transition cursor-pointer"
+              className="pavilion-pill mt-4 min-h-[42px] inline-flex items-center gap-2 px-5 py-2 rounded-full text-xs tracking-[0.2em] uppercase text-[#D6B98C] cursor-pointer"
             >
               Tulis Pesan Pertama
             </button>
           </div>
         ) : (
           <div
+            ref={gridRef}
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6"
-            style={{ perspective: '1100px' }}
+            style={{ perspective: '1150px' }}
           >
             {visibleMessages.map((card, idx) => {
               const palette = THEME_STYLES[card.theme] || THEME_STYLES.Crimson;
-              const rot = ((idx % 5) - 2) * 0.9;
-              const zDepth = (idx % 3) * 14;
+              const rot = ((idx % 5) - 2) * 0.8;
+              const zDepth = (idx % 3) * 12;
               return (
-                <button
+                <div
                   key={card.id}
-                  type="button"
-                  onClick={() => openFlipCard(card)}
-                  style={{
-                    '--card-z': `${zDepth}px`,
-                    '--card-rot': `${rot}deg`,
-                    '--float-dur': `${5.4 + (idx % 4) * 0.7}s`,
-                    '--float-delay': `${(idx % 5) * -0.8}s`,
-                  }}
-                  data-message-card={card.id}
-                  className={`floating-constellation-card text-left p-5 rounded-xl border backdrop-blur-md shadow-[0_18px_45px_rgba(0,0,0,0.65)] hover:border-[#D6B98C] transition cursor-pointer flex flex-col justify-between min-h-[175px] ${palette.front}`}
+                  data-constellation-slot
+                  className="will-change-transform"
+                  style={{ transformStyle: 'preserve-3d' }}
                 >
-                  <div>
-                    <span
-                      className={`inline-block text-[10px] tracking-[0.22em] uppercase px-2.5 py-1 rounded-full border truncate max-w-full ${palette.badge}`}
-                    >
-                      Untuk: {card.recipient}
-                    </span>
-                    <p className="font-serif text-base text-[#F4EFEA]/90 mt-3 line-clamp-2 leading-relaxed">
-                      “{card.body}”
-                    </p>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openFlipCard(card)}
+                    style={{
+                      '--card-z': `${zDepth}px`,
+                      '--card-rot': `${rot}deg`,
+                      '--float-dur': `${5.6 + (idx % 4) * 0.7}s`,
+                      '--float-delay': `${(idx % 5) * -0.8}s`,
+                    }}
+                    data-message-card={card.id}
+                    className={`floating-constellation-card w-full text-left p-5 rounded-2xl border backdrop-blur-md shadow-[0_18px_45px_rgba(0,0,0,0.68)] hover:border-[#D6B98C] transition-colors duration-300 cursor-pointer flex flex-col justify-between min-h-[180px] ${palette.front}`}
+                  >
+                    <div>
+                      <span
+                        className={`inline-block text-[10px] tracking-[0.22em] uppercase px-2.5 py-1 rounded-full border truncate max-w-full ${palette.badge}`}
+                      >
+                        Untuk: {card.recipient}
+                      </span>
+                      <p className="font-serif text-base text-[#F4EFEA]/92 mt-3 line-clamp-2 leading-relaxed">
+                        “{card.body}”
+                      </p>
+                    </div>
 
-                  <div className="pt-3 mt-3 border-t border-white/10 flex items-center justify-between text-[10px] tracking-[0.22em] uppercase text-[#D6B98C]/80">
-                    <span>Ketuk untuk balik</span>
-                    <RotateCw className="w-3 h-3" />
-                  </div>
-                </button>
+                    <div className="pt-3 mt-3 border-t border-white/10 flex items-center justify-between text-[10px] tracking-[0.22em] uppercase text-[#D6B98C]/80">
+                      <span>Ketuk untuk balik</span>
+                      <RotateCw className="w-3 h-3" />
+                    </div>
+                  </button>
+                </div>
               );
             })}
           </div>
@@ -226,15 +309,16 @@ export default function Room5Anonymous({
           onClick={(e) => {
             if (e.target === e.currentTarget) closeFlipCard();
           }}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/82 backdrop-blur-md flex items-center justify-center p-4"
           style={{ perspective: '1400px' }}
         >
           <div
             onClick={() => setFlipped((f) => !f)}
             style={{
               transform: flipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
+              transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
             }}
-            className="relative w-full max-w-md min-h-[320px] preserve-3d transition-transform duration-700 ease-out cursor-pointer"
+            className="relative w-full max-w-md min-h-[320px] preserve-3d transition-transform duration-700 cursor-pointer"
           >
             {/* Front Face */}
             <div
@@ -276,7 +360,7 @@ export default function Room5Anonymous({
                     closeFlipCard();
                   }}
                   aria-label="Tutup kartu pesan"
-                  className="w-8 h-8 rounded-full border border-[#D6B98C]/35 grid place-items-center text-[#D6B98C] hover:bg-[#D6B98C]/15 cursor-pointer"
+                  className="w-9 h-9 rounded-full border border-[#D6B98C]/35 grid place-items-center text-[#D6B98C] hover:bg-[#D6B98C]/15 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -305,7 +389,7 @@ export default function Room5Anonymous({
       <PavilionModal
         open={composeOpen}
         onClose={() => setComposeOpen(false)}
-        subtitle="CONSTELLATION LETTER"
+        subtitle="SURAT TANPA NAMA"
         title="KIRIM PESAN ANONIM"
       >
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -373,7 +457,7 @@ export default function Room5Anonymous({
           <button
             type="submit"
             disabled={submitting}
-            className="mt-1 py-3 px-6 rounded-full bg-[#9E1124] hover:bg-[#b8162c] border border-[#D6B98C]/60 text-xs tracking-[0.24em] uppercase text-[#F4EFEA] transition cursor-pointer disabled:opacity-50"
+            className="pavilion-cta mt-1 min-h-[44px] py-3 px-6 rounded-full text-xs tracking-[0.24em] uppercase text-[#F4EFEA] cursor-pointer disabled:opacity-50"
           >
             {submitting ? 'Meluncurkan Kartu…' : 'Terbitkan Kartu 3D'}
           </button>

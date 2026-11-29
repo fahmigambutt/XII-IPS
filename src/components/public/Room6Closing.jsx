@@ -1,16 +1,18 @@
 import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowUp } from 'lucide-react';
+import TheatricalCurtains from './TheatricalCurtains.jsx';
 
 gsap.registerPlugin(ScrollTrigger);
 
-export default function Room6Closing({ closing, classNameTitle = 'XII E IPS', onReplay, onEnterRoom }) {
+export default function Room6Closing({ closing, onReplay }) {
   const sectionRef = useRef(null);
   const epilogueRef = useRef(null);
-  const leftCurtainRef = useRef(null);
-  const rightCurtainRef = useRef(null);
-  const finalEmblemRef = useRef(null);
+  const leftMainRef = useRef(null);
+  const rightMainRef = useRef(null);
+  const leftInnerRef = useRef(null);
+  const rightInnerRef = useRef(null);
+  const replayPromptRef = useRef(null);
 
   const lines = closing?.epilogueLines?.length
     ? closing.epilogueLines
@@ -30,53 +32,63 @@ export default function Room6Closing({ closing, classNameTitle = 'XII E IPS', on
         scrollTrigger: {
           trigger: sectionRef.current,
           start: 'top top',
-          end: '+=165%',
+          end: '+=185%',
           pin: true,
-          scrub: prefersReduced ? false : 0.55,
+          scrub: prefersReduced ? false : 0.85,
           anticipatePin: 1,
-          onEnter: () => onEnterRoom?.(6),
-          onEnterBack: () => onEnterRoom?.(6),
         },
       });
 
-      // Phase 0% -> 55%: Line-by-line cinematic focus reveal
+      // Phase 0% -> 50%: Pure GPU line-by-line poetic rise (zero blur jank)
       tl.fromTo(
         lineEls,
-        { opacity: 0, y: 20, filter: 'blur(8px)' },
+        { opacity: 0, y: 26 },
         {
           opacity: 1,
           y: 0,
-          filter: 'blur(0px)',
-          stagger: 0.1,
-          duration: 0.35,
-          ease: 'power2.out',
+          stagger: 0.09,
+          duration: 0.34,
+          ease: 'power3.out',
         },
         0.04,
       );
 
-      // Phase 55% -> 100%: Crimson Velvet Curtains close back in from left & right
+      // Phase 52% -> 90%: Grand Opera Crimson Velvet Curtains sweep closed
       tl.fromTo(
-        leftCurtainRef.current,
-        { xPercent: -104, skewX: -3 },
-        { xPercent: 0, skewX: 0, duration: 0.38, ease: 'power2.inOut' },
-        0.55,
+        leftInnerRef.current,
+        { xPercent: -104, scaleX: 0.9, opacity: 0 },
+        { xPercent: 0, scaleX: 1, opacity: 0.95, duration: 0.34, ease: 'power2.inOut' },
+        0.5,
       )
         .fromTo(
-          rightCurtainRef.current,
-          { xPercent: 104, skewX: 3 },
-          { xPercent: 0, skewX: 0, duration: 0.38, ease: 'power2.inOut' },
-          0.55,
+          rightInnerRef.current,
+          { xPercent: 104, scaleX: 0.9, opacity: 0 },
+          { xPercent: 0, scaleX: 1, opacity: 0.95, duration: 0.34, ease: 'power2.inOut' },
+          0.5,
         )
         .fromTo(
-          finalEmblemRef.current,
-          { opacity: 0, scale: 0.92, y: 14 },
-          { opacity: 1, scale: 1, y: 0, duration: 0.22, ease: 'power3.out' },
-          0.84,
+          leftMainRef.current,
+          { xPercent: -102, scaleX: 0.86 },
+          { xPercent: 0, scaleX: 1, duration: 0.38, ease: 'power2.inOut' },
+          0.54,
+        )
+        .fromTo(
+          rightMainRef.current,
+          { xPercent: 102, scaleX: 0.86 },
+          { xPercent: 0, scaleX: 1, duration: 0.38, ease: 'power2.inOut' },
+          0.54,
+        )
+        // Phase 86% -> 100%: Minimalist borderless "PUTAR ULANG DARI AWAL" prompt at bottom-center
+        .fromTo(
+          replayPromptRef.current,
+          { opacity: 0, y: 12 },
+          { opacity: 1, y: 0, duration: 0.16, ease: 'power3.out' },
+          0.86,
         );
     }, sectionRef);
 
     return () => ctx.revert();
-  }, [lines.length, onEnterRoom]);
+  }, [lines.length]);
 
   return (
     <section
@@ -84,68 +96,58 @@ export default function Room6Closing({ closing, classNameTitle = 'XII E IPS', on
       aria-label="Penutup dan Epilog XII E IPS"
       className="relative h-screen w-full overflow-hidden flex items-center justify-center select-none"
     >
-      {/* Phase 1: Poetic Epilogue & Credits */}
+      {/* Phase 1: Poetic Epilogue & Credits (Clean — zero room counter explanation) */}
       <div
         ref={epilogueRef}
         className="relative z-10 max-w-3xl mx-auto px-6 text-center flex flex-col items-center gap-4"
       >
-        <p className="text-[11px] tracking-[0.38em] uppercase text-[#D6B98C] mb-2">
-          06 / 06 — THE FINAL CURTAIN
-        </p>
-
         {lines.map((line, i) => (
           <p
             key={i}
             data-epilogue-line
-            className="font-serif italic text-xl sm:text-2xl md:text-3xl text-[#F4EFEA]/92 leading-relaxed"
+            className="font-serif italic text-xl sm:text-2xl md:text-3xl text-[#F4EFEA]/92 leading-relaxed will-change-transform"
           >
             {line}
           </p>
         ))}
 
-        <div data-epilogue-line className="pt-6 mt-2 border-t border-[#D6B98C]/25">
+        <div data-epilogue-line className="pavilion-hairline w-40 sm:w-56 my-3" />
+
+        <div data-epilogue-line className="flex flex-col items-center gap-1.5 will-change-transform">
           <p className="font-display text-xs sm:text-sm tracking-[0.38em] text-[#D6B98C] uppercase">
             {closing?.credits || 'XII E IPS — CLASS OF 2027'}
+          </p>
+          <p className="font-serif italic text-sm sm:text-base text-[#D6B98C]/80">
+            “{closing?.closingQuote || 'Every ending is a quiet beginning'}”
           </p>
         </div>
       </div>
 
-      {/* Phase 2: Closing Crimson Velvet Curtains */}
-      <div
-        ref={leftCurtainRef}
-        aria-hidden="true"
-        className="velvet-curtain-left absolute inset-y-0 left-0 w-[50.5%] z-20 pointer-events-none"
-      />
-      <div
-        ref={rightCurtainRef}
-        aria-hidden="true"
-        className="velvet-curtain-right absolute inset-y-0 right-0 w-[50.5%] z-20 pointer-events-none"
+      {/* Phase 2: Closing Multi-Layered Opera Velvet Curtains */}
+      <TheatricalCurtains
+        leftMainRef={leftMainRef}
+        rightMainRef={rightMainRef}
+        leftInnerRef={leftInnerRef}
+        rightInnerRef={rightInnerRef}
+        zIndexClass="z-20"
       />
 
-      {/* Final Emblem Over Closed Curtains */}
+      {/* Phase 3: Borderless Minimalist Replay Prompt (Mirrors "SCROLL TO ENTER" — Zero Box/Table) */}
       <div
-        ref={finalEmblemRef}
-        className="absolute inset-0 z-30 flex flex-col items-center justify-center text-center px-6 opacity-0 pointer-events-none"
+        ref={replayPromptRef}
+        className="absolute bottom-7 left-1/2 -translate-x-1/2 z-30 opacity-0 will-change-transform"
       >
-        <div className="pointer-events-auto flex flex-col items-center gap-4 pavilion-glass px-8 py-9 rounded-2xl border border-[#D6B98C]/40 shadow-[0_25px_80px_rgba(0,0,0,0.9)]">
-          <div className="w-12 h-12 rounded-full border border-[#D6B98C]/60 grid place-items-center font-display text-xs tracking-widest text-[#D6B98C]">
-            XII
-          </div>
-          <h2 className="font-display text-2xl sm:text-3xl tracking-[0.26em] text-[#F4EFEA]">
-            {classNameTitle}
-          </h2>
-          <p className="font-serif italic text-base sm:text-lg text-[#D6B98C]">
-            “{closing?.closingQuote || 'Every ending is a quiet beginning'}”
-          </p>
-          <button
-            type="button"
-            onClick={onReplay}
-            className="mt-2 inline-flex items-center gap-2 px-6 py-2.5 rounded-full border border-[#D6B98C]/65 bg-[#5C0711]/60 hover:bg-[#9E1124]/70 text-xs tracking-[0.24em] uppercase text-[#F4EFEA] transition cursor-pointer"
-          >
-            <ArrowUp className="w-3.5 h-3.5 text-[#D6B98C]" />
-            <span>Putar Ulang dari Awal ↑</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onReplay}
+          data-testid="replay-from-start"
+          className="group min-h-[48px] px-6 py-2 flex flex-col items-center gap-2.5 bg-transparent border-0 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#D6B98C] focus-visible:outline-offset-4 rounded-sm"
+        >
+          <span className="scroll-thread-line w-[1px] h-8 bg-gradient-to-t from-[#D6B98C] to-transparent origin-bottom transition-transform duration-300 group-hover:-translate-y-1" />
+          <span className="text-[10px] tracking-[0.44em] uppercase text-[#D6B98C]/90 group-hover:text-[#F4EFEA] transition-colors duration-300 whitespace-nowrap">
+            PUTAR ULANG DARI AWAL
+          </span>
+        </button>
       </div>
     </section>
   );
