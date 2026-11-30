@@ -12,10 +12,12 @@ const cleanText = (val, max = 1000) =>
 const safeMedia = (val, maxLen = 450_000) => {
   const s = String(val ?? '').trim();
   if (!s) return '';
+  if (s === 'none') return 'none';
   if (s.length > maxLen) throw new InputError('Ukuran media terlalu besar. Gunakan kompresi gambar panel admin.');
-  if (/^\/uploads\/[a-f0-9-]{36}\.(webp|mp3|wav|ogg|mp4|webm)$/i.test(s)) return s;
+  if (/^\/audio\/[a-z0-9._-]+\.(mp3|m4a|wav|ogg)$/i.test(s)) return s;
+  if (/^\/uploads\/[a-f0-9-]{36}\.(webp|mp3|m4a|wav|ogg|mp4|webm)$/i.test(s)) return s;
   if (/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(s)) return s;
-  if (/^data:audio\/(mpeg|mp3|ogg|wav);base64,[A-Za-z0-9+/=]+$/.test(s)) return s;
+  if (/^data:audio\/(mpeg|mp3|mp4|x-m4a|aac|ogg|wav);base64,[A-Za-z0-9+/=]+$/.test(s)) return s;
   if (/^https:\/\/[^\s"'<>]+$/i.test(s)) return s.slice(0, 500);
   throw new InputError('URL atau format media tidak valid.');
 };
@@ -73,7 +75,7 @@ export function sanitizePavilionState(input, { bumpVersion = false } = {}) {
       className: cleanText(input.meta?.className || seed.meta.className, 60) || 'XII E IPS',
       pavilionTitle: cleanText(input.meta?.pavilionTitle || seed.meta.pavilionTitle, 80) || 'THE CRIMSON PAVILION',
       cohortYear: cleanText(input.meta?.cohortYear || seed.meta.cohortYear, 60) || 'CLASS OF 2027',
-      audioUrl: safeMedia(input.meta?.audioUrl, 2_000_000),
+      audioUrl: safeMedia(input.meta?.audioUrl, 2_000_000) || seed.meta.audioUrl,
     },
     teacher: {
       name: cleanText(input.teacher?.name || seed.teacher.name, 120) || seed.teacher.name,

@@ -19,7 +19,7 @@ const maxBackupBytes = 20 * 1024 * 1024;
 const maxRestoreBytes = 32 * 1024 * 1024;
 const maxBackupAssets = 200;
 const sessionLifetime = 8 * 60 * 60 * 1000;
-const assetName = /^[a-f0-9-]{36}\.(webp|mp3|wav|ogg|mp4|webm)$/;
+const assetName = /^[a-f0-9-]{36}\.(webp|mp3|m4a|wav|ogg|mp4|webm)$/;
 const initialized = new WeakMap();
 const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https://xii-ips.fahmigambutt.workers.dev; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
 
@@ -154,11 +154,16 @@ async function upload(request, env, time) {
   if (files.length !== 1 || [...form.entries()].length > 3 || form.getAll('file').length !== 1 || !file || typeof file === 'string') throw new InputError('Pilih satu JPEG, PNG, WebP, MP4, WebM, MP3, WAV, atau OGG (maksimal 12 MB).');
   if (file.size > twelveMB) throw new InputError('Ukuran file maksimal 12 MB.');
   if (!file.size) throw new InputError('Berkas kosong tidak dapat diunggah.');
-  const allowed = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'application/ogg'];
-  if (!allowed.includes(file.type)) throw new InputError('Pilih JPEG, PNG, WebP, MP4, WebM, MP3, WAV, atau OGG (maksimal 12 MB).');
+  const allowed = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'application/ogg', 'application/octet-stream', ''];
+  const fileMime = (file.type || '').toLowerCase();
+  const fileName = (file.name || '').toLowerCase();
+  const looksImage = fileMime.startsWith('image/') || (!fileMime || fileMime === 'application/octet-stream') && /\.(jpe?g|png|webp)$/.test(fileName);
+  const looksVideo = fileMime.startsWith('video/') || (!fileMime || fileMime === 'application/octet-stream') && /\.(mp4|webm)$/.test(fileName);
+  const looksAudio = fileMime.startsWith('audio/') || fileMime === 'application/ogg' || (!fileMime || fileMime === 'application/octet-stream') && /\.(mp3|m4a|aac|wav|ogg)$/.test(fileName);
+  if (!allowed.includes(fileMime) || (!looksImage && !looksVideo && !looksAudio)) throw new InputError('Pilih JPEG, PNG, WebP, MP4, WebM, MP3, M4A, WAV, atau OGG (maksimal 10 MB).');
   let buffer = new Uint8Array(await file.arrayBuffer());
   let media;
-  if (file.type.startsWith('image/')) {
+  if (looksImage) {
     try {
       const normalized = await normalizeImage(buffer);
       buffer = normalized.buffer;
@@ -167,7 +172,7 @@ async function upload(request, env, time) {
       if (error instanceof InputError) throw error;
       throw new InputError('Gambar rusak, terlalu besar, atau format tidak didukung.');
     }
-  } else if (file.type.startsWith('video/')) {
+  } else if (looksVideo) {
     media = inspectVideo(buffer);
     if (!media) throw new InputError('Isi file video tidak valid. Gunakan MP4 (H.264) atau WebM.');
   } else {
@@ -368,7 +373,17 @@ async function handleAPI(request, env, url) {
   const path = url.pathname;
   const method = request.method === 'HEAD' ? 'GET' : request.method;
   const time = Date.now();
-  if (method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+  if (method === 'OPTIONS') {
+    const corsHeaders = { 'Cache-Control': 'no-store' };
+    if (path === '/api/pavilion/upload' && request.headers.get('Origin')) {
+      checkOrigin(new Request(request.url, { method: 'POST', headers: request.headers }), env.PUBLIC_ORIGINS);
+      corsHeaders['Access-Control-Allow-Origin'] = request.headers.get('Origin');
+      corsHeaders['Access-Control-Allow-Methods'] = 'POST, OPTIONS';
+      corsHeaders['Access-Control-Allow-Headers'] = 'Content-Type, x-admin-pin';
+      corsHeaders['Vary'] = 'Origin';
+    }
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
   let session;
   if (path.startsWith('/api/admin/') || path === '/api/admin' || path === '/api/auth/session' || path === '/api/auth/logout') session = await authenticate(request, db, time);
   if (path === '/api/health' && method === 'GET') return json({ status: 'ok', storage: env.storageKind || 'd1-r2' });
@@ -419,7 +434,15 @@ async function handleAPI(request, env, url) {
   }
   if (path === '/api/pavilion/upload' && method === 'POST') {
     await requirePavilionPin(request, db, env);
-    return upload(request, env, time);
+    const uploaded = await upload(request, env, time);
+    const reqOrigin = request.headers.get('Origin');
+    if (reqOrigin) {
+      const hdrs = new Headers(uploaded.headers);
+      hdrs.set('Access-Control-Allow-Origin', reqOrigin);
+      hdrs.set('Vary', 'Origin');
+      return new Response(uploaded.body, { status: uploaded.status, headers: hdrs });
+    }
+    return uploaded;
   }
   if (path === '/api/content' && method === 'GET') return json(publicContent(await loadContent(db)));
   if (path === '/api/auth/session' && method === 'GET') return json({ username: session.username, csrfToken: session.csrf_token });

@@ -190,7 +190,13 @@ export default function AdminPage() {
           <AdminTeacherTab
             teacher={data.teacher}
             onChange={(teacher) => setData((prev) => ({ ...prev, teacher }))}
-            onSave={handleSave}
+            onSave={(nextTeacher) =>
+              handleSave(
+                nextTeacher && typeof nextTeacher === 'object' && !('nativeEvent' in nextTeacher)
+                  ? { ...data, teacher: nextTeacher }
+                  : data,
+              )
+            }
             saving={saving}
           />
         )}
@@ -199,7 +205,9 @@ export default function AdminPage() {
           <AdminStudentsTab
             students={data.students}
             onChange={(students) => setData((prev) => ({ ...prev, students }))}
-            onSave={handleSave}
+            onSave={(nextStudents) =>
+              handleSave(Array.isArray(nextStudents) ? { ...data, students: nextStudents } : data)
+            }
             saving={saving}
           />
         )}
@@ -208,7 +216,9 @@ export default function AdminPage() {
           <AdminMemoriesTab
             memories={data.memories}
             onChange={(memories) => setData((prev) => ({ ...prev, memories }))}
-            onSave={handleSave}
+            onSave={(nextMemories) =>
+              handleSave(Array.isArray(nextMemories) ? { ...data, memories: nextMemories } : data)
+            }
             saving={saving}
           />
         )}

@@ -163,12 +163,20 @@ export function createApp({ dataDir = process.env.DATA_DIR || join(projectDir, '
   });
 
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: twelveMB, files: 1, fields: 2 }, fileFilter(req, file, cb) {
-    cb(null, ['image/jpeg', 'image/png', 'image/webp', 'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'application/ogg', 'video/mp4', 'video/webm'].includes(file.mimetype));
+    const mime = (file.mimetype || '').toLowerCase();
+    const fname = (file.originalname || '').toLowerCase();
+    const ok = ['image/jpeg', 'image/png', 'image/webp', 'audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'application/ogg', 'video/mp4', 'video/webm'].includes(mime)
+      || (mime === 'application/octet-stream' && /\.(jpe?g|png|webp|mp3|m4a|aac|wav|ogg|mp4|webm)$/.test(fname));
+    cb(null, ok);
   } });
   async function handleMediaUpload(req, res) {
-    if (!req.file) throw new InputError('Pilih JPEG, PNG, WebP, MP4, WebM, MP3, WAV, atau OGG (maksimal 12 MB).');
+    if (!req.file) throw new InputError('Pilih JPEG, PNG, WebP, MP4, WebM, MP3, M4A, WAV, atau OGG (maksimal 10 MB).');
+    const mime = (req.file.mimetype || '').toLowerCase();
+    const fname = (req.file.originalname || '').toLowerCase();
+    const looksImage = mime.startsWith('image/') || (mime === 'application/octet-stream' && /\.(jpe?g|png|webp)$/.test(fname));
+    const looksVideo = mime.startsWith('video/') || (mime === 'application/octet-stream' && /\.(mp4|webm)$/.test(fname));
     let buffer, type;
-    if (req.file.mimetype.startsWith('image/')) {
+    if (looksImage) {
       try {
         const image = sharp(req.file.buffer, { limitInputPixels: 32 * 1024 * 1024, failOn: 'error', animated: false });
         const metadata = await image.metadata();
@@ -176,7 +184,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || join(projectDir, '
         buffer = await image.rotate().resize({ width: 1800, height: 1800, fit: 'inside', withoutEnlargement: true }).webp({ quality: 84 }).toBuffer();
       } catch { throw new InputError('Gambar rusak, terlalu besar, atau format tidak didukung.'); }
       type = { extension: 'webp', mime: 'image/webp' };
-    } else if (req.file.mimetype.startsWith('video/')) {
+    } else if (looksVideo) {
       type = inspectVideo(req.file.buffer);
       if (!type) throw new InputError('Isi file video tidak valid. Gunakan MP4 (H.264) atau WebM.');
       buffer = req.file.buffer;

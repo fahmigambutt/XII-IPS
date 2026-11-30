@@ -44,6 +44,8 @@ export function getMonogram(name = '') {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+export const DEFAULT_THEME_AUDIO_URL = '/audio/theme-song.m4a';
+
 export function createDefaultClassData() {
   return {
     version: 1,
@@ -51,7 +53,7 @@ export function createDefaultClassData() {
       className: 'XII E IPS',
       pavilionTitle: 'THE CRIMSON PAVILION',
       cohortYear: 'CLASS OF 2027',
-      audioUrl: '',
+      audioUrl: DEFAULT_THEME_AUDIO_URL,
     },
     teacher: {
       name: 'Perdini Adma Sari, S.Pd.',

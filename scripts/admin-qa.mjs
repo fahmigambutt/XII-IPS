@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -19,6 +19,16 @@ const results = {
 };
 
 let backend, server, vite, browser;
+
+async function waitForApi(apiUrl, predicate, timeoutMs = 10000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const json = await (await fetch(`${apiUrl}/api/pavilion`)).json();
+    if (predicate(json)) return json;
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  throw new Error('Timed out waiting for /api/pavilion state update');
+}
 
 async function check(name, work) {
   const started = performance.now();
@@ -110,24 +120,59 @@ try {
     assert.match(pub.teacher.photo, /^\/uploads\/.+\.webp$/);
   });
 
-  await check('32 Official Students tab lists exact roster and saves student quote + WebP photo', async () => {
+  await check('32 Official Students tab lists exact roster and auto-saves tall portrait photo + quote', async () => {
     await page.getByRole('button', { name: '32 Murid' }).click();
     assert.equal(OFFICIAL_STUDENT_NAMES.length, 32);
     await page.getByPlaceholder('Cari dari 32 siswa…').fill('ZASKIA');
     await page.getByRole('button', { name: /ZASKIA/ }).click();
+
+    // Tall 900x2400 smartphone portrait photo must compress cleanly and auto-save immediately without clicking Simpan
+    const tallPhonePortrait = await sharp({
+      create: { width: 900, height: 2400, channels: 3, background: '#4A0815' },
+    })
+      .jpeg()
+      .toBuffer();
+    await page.locator('input[type="file"]').first().setInputFiles({
+      name: 'IMG_2026_PORTRAIT.jpg',
+      mimeType: 'image/jpeg',
+      buffer: tallPhonePortrait,
+    });
+    await page.locator('img[alt="ZASKIA"]').waitFor({ timeout: 10000 });
+    const afterPhotoOnly = await waitForApi(apiTarget, (j) => Boolean(j.students?.[31]?.photo));
+    assert.match(afterPhotoOnly.students[31].photo, /^\/uploads\/.+\.webp$/);
+
     await page.getByPlaceholder('Pesan atau kutipan siswa…').fill('Sampai jumpa di puncak kesuksesan!');
     await page.getByRole('button', { name: 'Simpan Data 32 Murid' }).click();
-    await page.getByRole('status').waitFor();
-    const pub = await (await fetch(`${apiTarget}/api/pavilion`)).json();
+    const pub = await waitForApi(
+      apiTarget,
+      (j) => j.students?.[31]?.quote === 'Sampai jumpa di puncak kesuksesan!',
+    );
     assert.equal(pub.students[31].name, 'ZASKIA');
     assert.equal(pub.students[31].quote, 'Sampai jumpa di puncak kesuksesan!');
   });
 
-  await check('Foto Kenangan & Moderasi Pesan tabs add memory, edit message words, and delete message', async () => {
+  await check('Foto Kenangan, Audio 4.13MB upload, & Moderasi Pesan tabs auto-save and persist', async () => {
     await page.getByRole('button', { name: 'Foto Kenangan' }).click();
     await page.getByRole('button', { name: 'Tambah Momen' }).click();
-    await page.getByRole('button', { name: 'Simpan Semua Kenangan' }).click();
-    await page.getByRole('status').waitFor();
+    await page.locator('input[type="file"]').first().setInputFiles({
+      name: 'kenangan-kelas.png',
+      mimeType: 'image/png',
+      buffer: png,
+    });
+    const afterMemUpload = await waitForApi(apiTarget, (j) => Boolean(j.memories?.[0]?.photo));
+    assert.match(afterMemUpload.memories[0].photo, /^\/uploads\/.+\.webp$/);
+
+    // Upload the real 4.13MB ftypdash song disguised as .mp3 in Settings tab
+    await page.getByRole('button', { name: 'Penutup & Backup' }).click();
+    const realThemeSong = await readFile(join(projectDir, 'public/audio/theme-song.m4a'));
+    await page.locator('input[type="file"]').first().setInputFiles({
+      name: 'tujuh-belas.mp3',
+      mimeType: 'audio/mpeg',
+      buffer: realThemeSong,
+    });
+    await page.getByText(/Lagu berhasil diunggah/i).waitFor({ timeout: 15000 });
+    const afterSongUpload = await (await fetch(`${apiTarget}/api/pavilion`)).json();
+    assert.match(afterSongUpload.meta.audioUrl, /^\/uploads\/.+\.m4a$/);
 
     await page.getByRole('button', { name: 'Moderasi Pesan' }).click();
     const initialCount = (await (await fetch(`${apiTarget}/api/pavilion`)).json()).messages.length;

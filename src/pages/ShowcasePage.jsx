@@ -219,6 +219,7 @@ export default function ShowcasePage() {
         audioUrl={data.meta?.audioUrl || ''}
         progressBarRef={progressBarRef}
         scrollHintRef={scrollHintRef}
+        subscribeTimeline={subscribeTimeline}
       />
 
       {/* In-Flow Sticky 3D Stage Track: preserves native mobile touch scroll chaining everywhere */}

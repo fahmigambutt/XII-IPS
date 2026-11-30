@@ -4,10 +4,25 @@ import { dataUrlToBlob } from './imageCompressor.js';
 const STORAGE_KEY = 'xii_e_ips_crimson_pavilion_v2';
 const PIN_SESSION_KEY = 'xii_e_ips_admin_pin_session';
 const PIN_LOCAL_KEY = 'xii_e_ips_custom_admin_pin';
+const DIRECT_WORKER_ORIGIN = 'https://xii-ips.fahmigambutt.workers.dev';
 
 function apiBase() {
   const raw = import.meta.env?.VITE_API_BASE_URL || '';
   return String(raw).replace(/\/$/, '');
+}
+
+function resolveUploadEndpoint(byteLength = 0) {
+  const base = apiBase();
+  if (base) return `${base}/api/pavilion/upload`;
+  if (
+    byteLength > 3.5 * 1024 * 1024 &&
+    typeof window !== 'undefined' &&
+    window.location.protocol === 'https:' &&
+    !window.location.hostname.endsWith('.workers.dev')
+  ) {
+    return `${DIRECT_WORKER_ORIGIN}/api/pavilion/upload`;
+  }
+  return '/api/pavilion/upload';
 }
 
 export function getDefaultAdminPin() {
@@ -75,11 +90,14 @@ export function normalizePavilionData(raw) {
         }))
     : seed.messages;
 
+  const rawAudio = typeof raw.meta?.audioUrl === 'string' ? raw.meta.audioUrl.trim() : '';
+
   return {
     version: Number(raw.version) || 1,
     meta: {
       ...seed.meta,
       ...(raw.meta || {}),
+      audioUrl: rawAudio || seed.meta.audioUrl,
     },
     teacher: {
       ...seed.teacher,
@@ -161,7 +179,7 @@ export async function verifyAdminPin(pinInput) {
     const res = await fetch(`${apiBase()}/api/pavilion/verify-pin`, {
       method: 'POST',
       credentials: 'same-origin',
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(8000),
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ pin }),
     });
@@ -193,38 +211,64 @@ export async function verifyAdminPin(pinInput) {
 }
 
 /**
- * Uploads a compressed WebP DataURL or MP3 File to `/api/pavilion/upload` when backend is online,
- * returning a short `/uploads/<uuid>.webp` URL; falls back to the compact DataURL offline.
+ * Uploads a compressed WebP/JPEG DataURL or Audio File to `/api/pavilion/upload`
+ * (using direct Worker origin for files > 3.5 MB to bypass proxy size limits),
+ * returning a permanent `/uploads/<uuid>.<ext>` URL.
  */
 export async function uploadMediaAsset(source) {
   const pin = getStoredAdminPin();
-  try {
-    const form = new FormData();
-    if (typeof source === 'string' && source.startsWith('data:image/')) {
-      const blob = dataUrlToBlob(source);
-      form.append('file', new File([blob], 'upload.webp', { type: blob.type || 'image/webp' }));
-    } else if (source instanceof File) {
-      form.append('file', source);
-    } else {
-      return String(source || '');
-    }
+  const form = new FormData();
+  let byteSize = 0;
 
-    const res = await fetch(`${apiBase()}/api/pavilion/upload`, {
+  if (typeof source === 'string' && source.startsWith('data:image/')) {
+    const blob = dataUrlToBlob(source);
+    byteSize = blob.size;
+    const ext = blob.type === 'image/jpeg' ? 'jpg' : 'webp';
+    form.append('file', new File([blob], `upload.${ext}`, { type: blob.type || 'image/webp' }));
+  } else if (source instanceof File) {
+    byteSize = source.size;
+    form.append('file', source);
+  } else {
+    return String(source || '');
+  }
+
+  const endpoint = resolveUploadEndpoint(byteSize);
+  const isCrossOrigin = endpoint.startsWith('https://');
+
+  let res;
+  try {
+    res = await fetch(endpoint, {
       method: 'POST',
-      credentials: 'same-origin',
-      signal: AbortSignal.timeout(20000),
+      credentials: isCrossOrigin ? 'omit' : 'same-origin',
+      signal: AbortSignal.timeout(45000),
       headers: pin ? { 'x-admin-pin': pin } : {},
       body: form,
     });
-    if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+  } catch {
+    res = null;
+  }
+
+  if (res) {
+    const isJson = res.headers.get('content-type')?.includes('application/json');
+    if (res.ok && isJson) {
       const data = await res.json();
       if (data.url) return data.url;
     }
-  } catch {
-    /* fallback to local data URL */
+    if (res.status !== 404) {
+      let errMsg = `Gagal mengunggah berkas ke server (HTTP ${res.status}).`;
+      if (isJson) {
+        const errBody = await res.json().catch(() => ({}));
+        if (errBody?.error) errMsg = errBody.error;
+      }
+      throw new Error(errMsg);
+    }
   }
 
+  // Offline / standalone local dev fallback only
   if (source instanceof File) {
+    if (source.size > 1.5 * 1024 * 1024) {
+      throw new Error('Tidak dapat terhubung ke server penyimpanan untuk mengunggah berkas audio besar.');
+    }
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result || ''));
@@ -239,11 +283,12 @@ export async function uploadMediaAsset(source) {
 export async function savePavilionData(nextData) {
   const normalized = writeLocalSnapshot(nextData);
   const pin = getStoredAdminPin();
+  let res;
   try {
-    const res = await fetch(`${apiBase()}/api/pavilion`, {
+    res = await fetch(`${apiBase()}/api/pavilion`, {
       method: 'PUT',
       credentials: 'same-origin',
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(20000),
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
@@ -251,14 +296,27 @@ export async function savePavilionData(nextData) {
       },
       body: JSON.stringify({ data: normalized }),
     });
-    if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+  } catch {
+    res = null;
+  }
+
+  if (res) {
+    const isJson = res.headers.get('content-type')?.includes('application/json');
+    if (res.ok && isJson) {
       const saved = normalizePavilionData(await res.json());
       writeLocalSnapshot(saved);
       return { data: saved, mode: 'cloud' };
     }
-  } catch {
-    /* saved locally */
+    if (res.status !== 404) {
+      let errMsg = `Gagal menyimpan ke server (HTTP ${res.status}).`;
+      if (isJson) {
+        const errBody = await res.json().catch(() => ({}));
+        if (errBody?.error) errMsg = errBody.error;
+      }
+      throw new Error(errMsg);
+    }
   }
+
   return { data: normalized, mode: 'local' };
 }
 

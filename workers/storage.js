@@ -2,7 +2,7 @@ import { InputError } from '../server/validation.js';
 import { sha256 } from './security.js';
 
 export const D1_CHUNK_BYTES = 512 * 1024;
-export const D1_FILE_MAX_BYTES = 4 * 1024 * 1024;
+export const D1_FILE_MAX_BYTES = 10 * 1024 * 1024;
 const chunkBytes = D1_CHUNK_BYTES;
 const maxFileBytes = D1_FILE_MAX_BYTES;
 
@@ -44,7 +44,7 @@ export class D1Storage {
 
   async put(name, value, options = {}) {
     const bytes = await asBytes(value);
-    if (bytes.byteLength > maxFileBytes) throw new InputError('Penyimpanan D1 menerima file maksimal 4 MB. Aktifkan R2 untuk file hingga 12 MB.', 413);
+    if (bytes.byteLength > maxFileBytes) throw new InputError('Penyimpanan D1 menerima file maksimal 10 MB. Aktifkan R2 untuk file hingga 12 MB.', 413);
     const mime = options.httpMetadata instanceof Headers ? options.httpMetadata.get('Content-Type') : options.httpMetadata?.contentType;
     const row = { name, mime: mime || 'application/octet-stream', bytes: bytes.byteLength, etag: await sha256(bytes), uploaded_at: new Date().toISOString() };
     const statements = [this.db.prepare('INSERT OR IGNORE INTO asset_objects(name,mime,bytes,etag,uploaded_at) VALUES(?,?,?,?,?)').bind(row.name, row.mime, row.bytes, row.etag, row.uploaded_at)];

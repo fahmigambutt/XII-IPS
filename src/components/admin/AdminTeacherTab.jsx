@@ -17,15 +17,23 @@ export default function AdminTeacherTab({ teacher, onChange, onSave, saving }) {
     setError('');
     setUploading(true);
     try {
-      const webpDataUrl = await compressImageToWebP(file, 900, 0.82);
+      const webpDataUrl = await compressImageToWebP(file, 960, 0.84);
       const storedUrl = await uploadMediaAsset(webpDataUrl);
-      updateField('photo', storedUrl);
+      const nextTeacher = { ...teacher, photo: storedUrl };
+      onChange(nextTeacher);
+      await onSave(nextTeacher);
     } catch (err) {
       setError(err.message || 'Gagal memproses foto.');
     } finally {
       setUploading(false);
       e.target.value = '';
     }
+  };
+
+  const handleRemovePhoto = async () => {
+    const nextTeacher = { ...teacher, photo: '' };
+    onChange(nextTeacher);
+    await onSave(nextTeacher);
   };
 
   return (
@@ -67,7 +75,7 @@ export default function AdminTeacherTab({ teacher, onChange, onSave, saving }) {
           {teacher.photo && (
             <button
               type="button"
-              onClick={() => updateField('photo', '')}
+              onClick={handleRemovePhoto}
               className="inline-flex items-center justify-center gap-1.5 text-xs text-rose-400 hover:text-rose-300 w-44 py-1 cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />

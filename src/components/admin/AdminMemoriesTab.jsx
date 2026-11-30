@@ -32,8 +32,10 @@ export default function AdminMemoriesTab({ memories = [], onChange, onSave, savi
     onChange(copy);
   };
 
-  const removeItem = (id) => {
-    onChange(memories.filter((m) => m.id !== id));
+  const removeItem = async (id) => {
+    const nextMemories = memories.filter((m) => m.id !== id);
+    onChange(nextMemories);
+    await onSave(nextMemories);
   };
 
   const handlePhotoUpload = async (id, e) => {
@@ -42,9 +44,11 @@ export default function AdminMemoriesTab({ memories = [], onChange, onSave, savi
     setError('');
     setUploadingId(id);
     try {
-      const webp = await compressImageToWebP(file, 1280, 0.82);
+      const webp = await compressImageToWebP(file, 1280, 0.84);
       const url = await uploadMediaAsset(webp);
-      updateItem(id, { photo: url });
+      const nextMemories = memories.map((m) => (m.id === id ? { ...m, photo: url } : m));
+      onChange(nextMemories);
+      await onSave(nextMemories);
     } catch (err) {
       setError(err.message || 'Gagal memproses foto kenangan.');
     } finally {

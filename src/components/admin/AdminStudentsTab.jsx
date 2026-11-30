@@ -32,15 +32,24 @@ export default function AdminStudentsTab({ students = [], onChange, onSave, savi
     setError('');
     setUploading(true);
     try {
-      const webp = await compressImageToWebP(file, 800, 0.82);
+      const webp = await compressImageToWebP(file, 900, 0.84);
       const url = await uploadMediaAsset(webp);
-      updateStudent(active.id, { photo: url });
+      const nextStudents = students.map((s) => (s.id === active.id ? { ...s, photo: url } : s));
+      onChange(nextStudents);
+      await onSave(nextStudents);
     } catch (err) {
       setError(err.message || 'Gagal mengunggah foto siswa.');
     } finally {
       setUploading(false);
       e.target.value = '';
     }
+  };
+
+  const handleRemoveStudentPhoto = async () => {
+    if (!active) return;
+    const nextStudents = students.map((s) => (s.id === active.id ? { ...s, photo: '' } : s));
+    onChange(nextStudents);
+    await onSave(nextStudents);
   };
 
   return (
@@ -126,7 +135,7 @@ export default function AdminStudentsTab({ students = [], onChange, onSave, savi
               {active.photo && (
                 <button
                   type="button"
-                  onClick={() => updateStudent(active.id, { photo: '' })}
+                  onClick={handleRemoveStudentPhoto}
                   className="inline-flex items-center justify-center gap-1 text-xs text-rose-400 hover:text-rose-300 w-40 py-1 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Download, Upload } from 'lucide-react';
+import { Download, Music, RotateCcw, Upload, VolumeX } from 'lucide-react';
+import { DEFAULT_THEME_AUDIO_URL } from '../../data/classData.js';
 import {
   getStoredAdminPin,
   normalizePavilionData,
@@ -10,28 +11,48 @@ import {
 export default function AdminSettingsTab({ data, onChange, onSave, saving }) {
   const [newPin, setNewPin] = useState('');
   const [pinNotice, setPinNotice] = useState('');
+  const [audioError, setAudioError] = useState('');
   const [uploadingAudio, setUploadingAudio] = useState(false);
 
   const epilogueText = (data.closing?.epilogueLines || []).join('\n');
+  const currentAudioUrl = data.meta?.audioUrl || DEFAULT_THEME_AUDIO_URL;
 
   const handleAudioUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      setPinNotice('Ukuran audio maksimal 2 MB agar pemuatan tetap ringan.');
+    setAudioError('');
+    setPinNotice('');
+    if (file.size > 10 * 1024 * 1024) {
+      setAudioError('Ukuran berkas lagu maksimal 10 MB.');
+      e.target.value = '';
       return;
     }
     setUploadingAudio(true);
     try {
       const url = await uploadMediaAsset(file);
-      onChange({
+      const nextData = {
         ...data,
         meta: { ...data.meta, audioUrl: url },
-      });
+      };
+      onChange(nextData);
+      await onSave(nextData);
+      setPinNotice('Lagu berhasil diunggah dan langsung aktif di halaman utama!');
+    } catch (err) {
+      setAudioError(err.message || 'Gagal mengunggah berkas lagu.');
     } finally {
       setUploadingAudio(false);
       e.target.value = '';
     }
+  };
+
+  const applyPresetAudio = async (targetUrl) => {
+    setAudioError('');
+    const nextData = {
+      ...data,
+      meta: { ...data.meta, audioUrl: targetUrl },
+    };
+    onChange(nextData);
+    await onSave(nextData);
   };
 
   const handleExport = () => {
@@ -51,7 +72,8 @@ export default function AdminSettingsTab({ data, onChange, onSave, saving }) {
       const parsed = JSON.parse(await file.text());
       const normalized = normalizePavilionData(parsed);
       onChange(normalized);
-      setPinNotice('Backup JSON dimuat ke form. Klik "Simpan Pengaturan" untuk menerapkannya.');
+      await onSave(normalized);
+      setPinNotice('Backup JSON berhasil dipulihkan dan disimpan ke server.');
     } catch {
       setPinNotice('Berkas JSON tidak valid.');
     } finally {
@@ -79,7 +101,7 @@ export default function AdminSettingsTab({ data, onChange, onSave, saving }) {
         }}
         className="bg-slate-900 border border-slate-800 rounded-xl p-5 sm:p-6 flex flex-col gap-4"
       >
-        <h2 className="text-lg font-semibold text-white">Identitas, Epilog Penutup & Audio</h2>
+        <h2 className="text-lg font-semibold text-white">Identitas, Epilog Penutup & Musik Latar</h2>
 
         <div className="grid sm:grid-cols-3 gap-4">
           <div>
@@ -137,7 +159,7 @@ export default function AdminSettingsTab({ data, onChange, onSave, saving }) {
           />
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="grid sm:grid-cols-2 gap-4 items-start">
           <div>
             <label className="block text-xs text-slate-300 mb-1">Kutipan Tirai Penutup</label>
             <input
@@ -150,8 +172,10 @@ export default function AdminSettingsTab({ data, onChange, onSave, saving }) {
             />
           </div>
 
-          <div>
-            <label className="block text-xs text-slate-300 mb-1">Link / Upload Backsound MP3 (Opsional)</label>
+          <div className="flex flex-col gap-2">
+            <label className="block text-xs text-slate-300">
+              Musik Latar (Otomatis Fade-In Saat Tirai Dibuka · Maks 10 MB)
+            </label>
             <div className="flex gap-2">
               <input
                 type="text"
@@ -159,22 +183,62 @@ export default function AdminSettingsTab({ data, onChange, onSave, saving }) {
                 onChange={(e) =>
                   onChange({ ...data, meta: { ...data.meta, audioUrl: e.target.value } })
                 }
-                placeholder="Kosong = synth pad bawaan"
+                placeholder={DEFAULT_THEME_AUDIO_URL}
                 className="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white"
               />
-              <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-white cursor-pointer shrink-0">
+              <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-semibold text-slate-950 cursor-pointer shrink-0">
                 <Upload className="w-3.5 h-3.5" />
-                <span>{uploadingAudio ? 'Upload…' : 'MP3'}</span>
-                <input type="file" accept="audio/mpeg,audio/mp3,audio/ogg" onChange={handleAudioUpload} className="hidden" />
+                <span>{uploadingAudio ? 'Mengunggah…' : 'Upload Lagu'}</span>
+                <input
+                  type="file"
+                  accept="audio/*,.mp3,.m4a,.aac,.ogg,.wav"
+                  onChange={handleAudioUpload}
+                  className="hidden"
+                />
               </label>
             </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => applyPresetAudio(DEFAULT_THEME_AUDIO_URL)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-amber-300 cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Lagu Bawaan (Tujuh Belas)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => applyPresetAudio('none')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 cursor-pointer"
+              >
+                <VolumeX className="w-3 h-3" />
+                <span>Tanpa Musik</span>
+              </button>
+            </div>
+
+            {currentAudioUrl && currentAudioUrl !== 'none' && (
+              <div className="mt-1 p-2.5 rounded-lg bg-slate-950 border border-slate-800 flex flex-col gap-1.5">
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-400">
+                  <Music className="w-3.5 h-3.5" />
+                  <span>Pratinjau Lagu Aktif:</span>
+                </span>
+                <audio controls preload="metadata" src={currentAudioUrl} className="w-full h-8" />
+              </div>
+            )}
+
+            {audioError && (
+              <p className="text-xs text-rose-400 bg-rose-950/40 border border-rose-800/50 rounded-lg px-3 py-2">
+                {audioError}
+              </p>
+            )}
           </div>
         </div>
 
         <div className="pt-2 border-t border-slate-800 flex justify-end">
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || uploadingAudio}
             className="px-5 py-2.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-slate-950 font-semibold text-sm transition cursor-pointer disabled:opacity-50"
           >
             {saving ? 'Menyimpan…' : 'Simpan Pengaturan'}

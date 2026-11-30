@@ -71,7 +71,7 @@ test('API /api/pavilion: PIN auth, state persistence, WebP upload, and message m
   assert.equal(okPin.status, 200);
   assert.deepEqual(await okPin.json(), { ok: true });
 
-  // 3. Upload WebP asset via /api/pavilion/upload
+  // 3. Upload WebP asset AND ftypdash M4A-named-as-MP3 song via /api/pavilion/upload
   const png = await sharp({ create: { width: 240, height: 320, channels: 3, background: '#5C0711' } }).png().toBuffer();
   const form = new FormData();
   form.set('file', new Blob([png], { type: 'image/png' }), 'student.png');
@@ -83,6 +83,21 @@ test('API /api/pavilion: PIN auth, state persistence, WebP upload, and message m
   assert.equal(uploadRes.status, 201);
   const uploaded = await uploadRes.json();
   assert.match(uploaded.url, /^\/uploads\/[a-f0-9-]{36}\.webp$/);
+
+  const dashAudio = Buffer.alloc(64);
+  dashAudio.writeUInt32BE(24, 0);
+  dashAudio.write('ftypdash', 4, 'ascii');
+  const audioForm = new FormData();
+  audioForm.set('file', new Blob([dashAudio], { type: 'audio/mpeg' }), 'tujuh-belas.mp3');
+  const audioUploadRes = await fetch(`${base}/api/pavilion/upload`, {
+    method: 'POST',
+    headers: { 'x-admin-pin': DEFAULT_PAVILION_PIN },
+    body: audioForm,
+  });
+  assert.equal(audioUploadRes.status, 201);
+  const uploadedAudio = await audioUploadRes.json();
+  assert.match(uploadedAudio.url, /^\/uploads\/[a-f0-9-]{36}\.m4a$/);
+  assert.equal(uploadedAudio.mime, 'audio/mp4');
 
   // 4. Public POST /api/pavilion/messages creates new 3D constellation message
   const msgRes = await fetch(`${base}/api/pavilion/messages`, {
