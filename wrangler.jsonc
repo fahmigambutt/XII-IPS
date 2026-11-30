@@ -29,7 +29,7 @@
     }
   ],
   "vars": {
-    "PUBLIC_ORIGINS": "https://kelasips.vercel.app"
+    "PUBLIC_ORIGINS": "https://ipsbetheone.my.id, https://www.ipsbetheone.my.id, https://kelasips.vercel.app"
   },
   "observability": {
     "enabled": true

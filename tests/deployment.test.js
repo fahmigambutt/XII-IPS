@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { createServer as createTCPServer } from 'node:net';
@@ -8,6 +8,7 @@ import { createServer } from 'vite';
 import sharp from 'sharp';
 import { createApp } from '../server/app.js';
 import { createAdmin } from '../server/database.js';
+import { parsePublicOrigins } from '../server/origins.js';
 
 const listen = (app) => new Promise((resolve) => {
   const server = app.listen(0, '127.0.0.1', () => resolve(server));
@@ -174,5 +175,50 @@ test('deployment: malformed public origins reject startup instead of weakening o
     assert.equal(dirname(resolve(dataDir)), resolve(tmpdir()));
     assert.ok(dataDir.includes('yearbook-origins-'));
     await rm(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('deployment: wrangler.jsonc allows ipsbetheone.my.id, www.ipsbetheone.my.id, and kelasips.vercel.app while blocking lookalikes', async (t) => {
+  const wranglerConfig = JSON.parse(await readFile(resolve(import.meta.dirname, '../wrangler.jsonc'), 'utf8'));
+  const configuredOrigins = parsePublicOrigins(wranglerConfig.vars.PUBLIC_ORIGINS);
+  assert.equal(configuredOrigins.has('https://ipsbetheone.my.id'), true);
+  assert.equal(configuredOrigins.has('https://www.ipsbetheone.my.id'), true);
+  assert.equal(configuredOrigins.has('https://kelasips.vercel.app'), true);
+
+  const dataDir = await mkdtemp(join(tmpdir(), 'yearbook-custom-domain-'));
+  const app = createApp({
+    dataDir,
+    production: true,
+    secureCookies: false,
+    publicOrigins: wranglerConfig.vars.PUBLIC_ORIGINS,
+  });
+  const server = await listen(app);
+  t.after(async () => {
+    await close(server);
+    app.locals.close();
+    await rm(dataDir, { recursive: true, force: true });
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  for (const allowedOrigin of ['https://ipsbetheone.my.id', 'https://www.ipsbetheone.my.id']) {
+    const verifyRes = await fetch(`${base}/api/pavilion/verify-pin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: allowedOrigin },
+      body: JSON.stringify({ pin: 'adminxiiips' }),
+    });
+    assert.equal(verifyRes.status, 200, `expected ${allowedOrigin} to be accepted`);
+  }
+
+  for (const spoofedOrigin of [
+    'http://ipsbetheone.my.id',
+    'https://ipsbetheone.my.id.attacker.example',
+    'https://evil-ipsbetheone.my.id',
+  ]) {
+    const spoofRes = await fetch(`${base}/api/pavilion/verify-pin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: spoofedOrigin },
+      body: JSON.stringify({ pin: 'adminxiiips' }),
+    });
+    assert.equal(spoofRes.status, 403, `expected ${spoofedOrigin} to be rejected`);
   }
 });

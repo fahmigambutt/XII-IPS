@@ -58,4 +58,18 @@ npm run test:production
 
 # Deploy ke Cloudflare Workers + D1 produksi
 npm run cloudflare:deploy
+
+# Verifikasi status DNS, HTTPS & izin Origin domain ipsbetheone.my.id
+npm run domain:check
 ```
+
+---
+
+## Domain Produksi (`ipsbetheone.my.id`)
+
+- **Domain Utama:** `https://ipsbetheone.my.id` (serta redirect `https://www.ipsbetheone.my.id`)
+- **Domain Mirror Vercel:** `https://kelasips.vercel.app`
+- **Backend API & D1:** `https://xii-ips.fahmigambutt.workers.dev`
+- **Konfigurasi DNS (Nameserver `ns3.domainmurah.net`, `ns4.domainmurah.net`):**
+  - Record `A` — Host `@` -> `76.76.21.21`
+  - Record `CNAME` — Host `www` -> `cname.vercel-dns.com`

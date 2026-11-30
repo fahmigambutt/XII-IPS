@@ -18,6 +18,7 @@
     "cloudflare:dev": "node scripts/cloudflare.mjs dev",
     "cloudflare:build": "node scripts/cloudflare.mjs build",
     "cloudflare:deploy": "node scripts/cloudflare.mjs deploy",
+    "domain:check": "node scripts/check-domain.mjs",
     "cloudflare:setup": "node scripts/cloudflare.mjs setup",
     "cloudflare:check": "node scripts/cloudflare.mjs check",
     "admin:create:cloudflare": "node scripts/create-cloudflare-admin.mjs",

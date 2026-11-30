@@ -111,10 +111,10 @@ Worker menyimpan hash PBKDF2 melalui Web Crypto, sedangkan Express memakai scryp
 
 ## 5. Mempertahankan frontend Vercel
 
-Bagian ini hanya diperlukan jika buku tetap dibuka melalui `kelasips.vercel.app` atau domain Vercel lain. Backend dan penyimpanan tetap berada di Cloudflare.
+Bagian ini hanya diperlukan jika buku dibuka melalui domain frontend terpisah seperti `ipsbetheone.my.id` (`www.ipsbetheone.my.id`) atau `kelasips.vercel.app`. Backend dan penyimpanan tetap berada di Cloudflare.
 
 1. Terbitkan Worker terlebih dahulu dan periksa `/api/health` serta `/api/content` pada origin HTTPS Worker.
-2. Pada `vars` di `wrangler.jsonc`, atur `PUBLIC_ORIGINS` ke origin frontend yang sebenarnya, misalnya `https://kelasips.vercel.app`. Untuk beberapa domain, pisahkan dengan koma. Gabungkan dengan konfigurasi yang sudah ada; jangan mengganti seluruh isi `wrangler.jsonc`.
+2. Pada `vars` di `wrangler.jsonc`, atur `PUBLIC_ORIGINS` ke seluruh origin frontend yang sebenarnya, misalnya `https://ipsbetheone.my.id, https://www.ipsbetheone.my.id, https://kelasips.vercel.app`. Untuk beberapa domain, pisahkan dengan koma. Gabungkan dengan konfigurasi yang sudah ada; jangan mengganti seluruh isi `wrangler.jsonc`.
 3. Deploy ulang Worker agar perubahan `PUBLIC_ORIGINS` aktif.
 4. Pada environment build proyek Vercel, atur `YEARBOOK_API_URL` ke **origin HTTPS Worker**, tanpa path, query, kredensial, atau garis miring tambahan. Gunakan URL hasil deploy, bukan URL contoh, URL frontend Vercel itu sendiri, atau `localhost`.
 5. Deploy ulang source Vercel yang menyertakan `vercel.mjs`. Rewrite meneruskan `/api/*` dan `/uploads/*` ke Worker; pemeriksaan backend menolak build Vercel jika health atau data kelas tidak valid.
@@ -127,7 +127,7 @@ Untuk pembatasan per IP melalui Vercel, simpan nilai acak panjang yang sama seba
 Contoh nilai konfigurasi, dengan URL Worker diganti hasil deploy yang sesungguhnya:
 
 ```text
-Cloudflare vars: PUBLIC_ORIGINS=https://kelasips.vercel.app
+Cloudflare vars: PUBLIC_ORIGINS=https://ipsbetheone.my.id, https://www.ipsbetheone.my.id, https://kelasips.vercel.app
 Vercel build env: YEARBOOK_API_URL=https://nama-worker.subdomain-akun.workers.dev
 ```
 
