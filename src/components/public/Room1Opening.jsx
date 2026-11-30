@@ -15,7 +15,6 @@ export default function Room1Opening({ meta, subscribeTimeline }) {
   const rightMainRef = useRef(null);
   const leftInnerRef = useRef(null);
   const rightInnerRef = useRef(null);
-  const glowRef = useRef(null);
   const welcomeRef = useRef(null);
   const titleGroupRef = useRef(null);
   const hairlineRef = useRef(null);
@@ -66,10 +65,6 @@ export default function Room1Opening({ meta, subscribeTimeline }) {
       if (rightInnerRef.current) {
         rightInnerRef.current.style.transform = `translate3d(${(cInner * 105).toFixed(2)}%, 0, 0) scaleX(${(1 - cInner * 0.1).toFixed(3)})`;
         rightInnerRef.current.style.opacity = (0.95 * (1 - cInner)).toFixed(3);
-      }
-      if (glowRef.current) {
-        glowRef.current.style.opacity = (0.85 * (1 - cMain)).toFixed(3);
-        glowRef.current.style.transform = `translate(-50%, -50%) scale(${(0.88 + cMain * 0.45).toFixed(3)})`;
       }
 
       // 2. "WELCOME TO CLASS" 3D Z-Fly-Through (0.042 -> 0.082)
@@ -130,39 +125,29 @@ export default function Room1Opening({ meta, subscribeTimeline }) {
       aria-label="Pembukaan XII E IPS"
       className="absolute inset-0 w-full h-full overflow-hidden flex items-center justify-center select-none will-change-[opacity,transform]"
     >
-      {/* Subtle Cosmic Crimson Nebula Halo */}
-      <div
-        className="absolute w-[76vw] max-w-[700px] aspect-square rounded-full pointer-events-none opacity-45"
-        style={{
-          background:
-            'radial-gradient(circle, rgba(158,17,36,0.26) 0%, rgba(92,7,17,0.09) 46%, transparent 72%)',
-        }}
-        aria-hidden="true"
-      />
-
       {/* Phase 2: Z-Axis Fly-Through Text */}
       <div
         ref={welcomeRef}
         style={{ opacity: 0, visibility: 'hidden' }}
         className="absolute inset-0 flex items-center justify-center pointer-events-none px-4 will-change-[transform,opacity]"
       >
-        <p className="type-editorial-title text-sm sm:text-xl md:text-2xl text-[#D6B98C] tracking-[0.48em] uppercase text-center">
+        <p className="type-editorial-title text-sm sm:text-xl md:text-2xl text-[#C9A96E] tracking-[0.48em] uppercase text-center">
           WELCOME TO CLASS
         </p>
       </div>
 
-      {/* Phase 3: Pure Outer-Space Monumental Class Title (No Floor Reflection) */}
+      {/* Phase 3: Pure Outer-Space Monumental Class Title (No Floor Reflection, No Circular Glow Blob) */}
       <div
         ref={titleGroupRef}
         style={{ opacity: 0, visibility: 'hidden' }}
         className="relative z-10 flex flex-col items-center text-center px-6 will-change-[transform,opacity]"
       >
-        <p className="type-tabular text-[0.68rem] sm:text-xs tracking-[0.46em] uppercase text-[#D6B98C]/90 mb-5">
+        <p className="type-tabular text-[0.68rem] sm:text-xs tracking-[0.46em] uppercase text-[#C9A96E]/90 mb-5">
           {cohortYear}
         </p>
 
         <h1
-          className="type-monument font-normal tracking-[0.18em] text-[#F4EFEA] drop-shadow-[0_12px_48px_rgba(158,17,36,0.5)]"
+          className="type-monument font-normal tracking-[0.18em] text-[#F4EFEA] drop-shadow-[0_12px_40px_rgba(0,0,0,0.95)]"
           style={{ fontSize: 'clamp(2.85rem, 1.4rem + 5.8vw, 7.1rem)', lineHeight: 1.08 }}
         >
           {classNameText}
@@ -185,7 +170,6 @@ export default function Room1Opening({ meta, subscribeTimeline }) {
           rightMainRef={rightMainRef}
           leftInnerRef={leftInnerRef}
           rightInnerRef={rightInnerRef}
-          glowRef={glowRef}
           zIndexClass="z-30"
         />
       </div>

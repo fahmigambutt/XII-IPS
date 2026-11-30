@@ -140,14 +140,14 @@ export default function Room4MemoriesRail({
                 zIndex: Math.round(40 - Math.abs(offset) * 10),
                 willChange: 'transform, opacity',
               }}
-              className={`absolute w-[90vw] max-w-[590px] rounded-2xl overflow-hidden bg-[#090406] border cursor-pointer transition-shadow duration-300 ${
+              className={`absolute w-[90vw] max-w-[590px] rounded-2xl overflow-hidden bg-[#08080A] border cursor-pointer transition-shadow duration-300 ${
                 isCurrent
-                  ? 'border-[#D6B98C]/75 shadow-[0_30px_90px_rgba(158,17,36,0.46),0_0_32px_rgba(214,185,140,0.12)]'
+                  ? 'border-[#C9A96E]/70 shadow-[0_32px_90px_rgba(0,0,0,0.95)]'
                   : 'border-white/10 brightness-50'
               }`}
             >
               {/* Top 35mm Sprocket Strip */}
-              <div className="type-tabular px-3.5 py-1.5 bg-black/92 border-b border-[#D6B98C]/20 flex items-center justify-between text-[0.58rem] tracking-[0.26em] text-[#D6B98C]/80 uppercase">
+              <div className="type-tabular px-3.5 py-1.5 bg-black/92 border-b border-[#C9A96E]/20 flex items-center justify-between text-[0.58rem] tracking-[0.26em] text-[#C9A96E]/80 uppercase">
                 <span>
                   {item.code || `FRAME ${String(idx + 1).padStart(2, '0')} // ${item.date || 'ARCHIVE'}`}
                 </span>
@@ -156,7 +156,7 @@ export default function Room4MemoriesRail({
               <div className="film-sprockets bg-black/92" />
 
               {/* Aspect 16:10 Landscape Viewport */}
-              <div className="relative aspect-[16/10] w-full bg-gradient-to-br from-[#2a070d] via-[#0e0608] to-[#050304] overflow-hidden">
+              <div className="relative aspect-[16/10] w-full bg-gradient-to-br from-[#101014] via-[#08080A] to-[#040405] overflow-hidden">
                 {hasPhoto ? (
                   <img
                     src={item.photo}

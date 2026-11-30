@@ -7,14 +7,18 @@ export default {
   theme: {
     extend: {
       colors: {
-        void: '#050304',
+        void: '#040405',
+        obsidian: {
+          deep: '#040405',
+          surface: '#0A0A0C',
+        },
         crimson: {
           velvet: '#5C0711',
           glow: '#9E1124',
           deep: '#2A070D',
         },
         gold: {
-          champagne: '#D6B98C',
+          champagne: '#C9A96E',
           soft: '#B89B6E',
         },
         ivory: '#F4EFEA',

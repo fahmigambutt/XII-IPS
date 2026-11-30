@@ -18,8 +18,8 @@ const THEME_STYLES = {
   },
   Obsidian: {
     front:
-      'bg-gradient-to-br from-[#15121a]/86 via-[#0c0a0f]/90 to-[#050304]/95 border-white/15',
-    back: 'bg-gradient-to-br from-[#1f1c26] via-[#100e14] to-[#050304] border-[#D6B98C]/55',
+      'bg-gradient-to-br from-[#121216]/90 via-[#0A0A0C]/94 to-[#040405]/96 border-white/15',
+    back: 'bg-gradient-to-br from-[#16161B] via-[#0A0A0C] to-[#040405] border-[#C9A96E]/55',
     accent: 'text-[#F4EFEA]/80',
   },
 };
@@ -257,7 +257,7 @@ export default function Room5Anonymous({
             {/* Back Face (180° Flipped Full Letter) */}
             <div
               style={{ transform: 'rotateY(180deg)' }}
-              className={`absolute inset-0 backface-hidden rounded-2xl border p-7 flex flex-col justify-between shadow-[0_30px_90px_rgba(158,17,36,0.45)] ${
+              className={`absolute inset-0 backface-hidden rounded-2xl border p-7 flex flex-col justify-between shadow-[0_32px_90px_rgba(0,0,0,0.95)] ${
                 (THEME_STYLES[activeCard.theme] || THEME_STYLES.Crimson).back
               }`}
             >

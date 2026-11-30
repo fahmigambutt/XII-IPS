@@ -158,7 +158,7 @@ export default function ShowcasePage() {
   }, [scrollToProgress]);
 
   return (
-    <div className="relative w-full bg-[#050304] text-[#F4EFEA]">
+    <div className="relative w-full bg-[#040405] text-[#F4EFEA]">
       <ThreeBackdrop engineRef={spaceEngineRef} />
 
       <PersistentHUD

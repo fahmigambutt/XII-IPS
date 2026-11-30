@@ -106,7 +106,7 @@ export default function PersistentHUD({
         <div className="w-full h-[1.5px] bg-white/[0.04] overflow-hidden">
           <div
             ref={progressBarRef}
-            className="h-full w-full origin-left bg-gradient-to-r from-[#5C0711] via-[#D6B98C] to-[#F4EFEA] will-change-transform"
+            className="h-full w-full origin-left bg-gradient-to-r from-[#6E5B3A] via-[#C9A96E] to-[#F4EFEA] will-change-transform"
             style={{ transform: 'scaleX(0)' }}
           />
         </div>
@@ -117,7 +117,7 @@ export default function PersistentHUD({
             data-testid="hud-brand-crest"
             className="pointer-events-auto min-h-[44px] flex items-center gap-2.5 select-none"
           >
-            <span className="w-1.5 h-1.5 rotate-45 bg-[#D6B98C] shadow-[0_0_10px_rgba(214,185,140,0.85)]" />
+            <span className="w-1.5 h-1.5 rotate-45 bg-[#C9A96E]" />
             <span className="type-monument text-xs md:text-[0.82rem] tracking-[0.34em] text-[#F4EFEA] whitespace-nowrap drop-shadow-[0_2px_14px_rgba(0,0,0,0.95)]">
               {classNameTitle}
             </span>

@@ -73,16 +73,8 @@ export default function Room2Teacher({ teacher, subscribeTimeline }) {
               transform: `rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg)`,
               transformStyle: 'preserve-3d',
             }}
-            className="relative w-[185px] sm:w-[215px] md:w-full aspect-[3/4] mx-auto rounded-2xl overflow-hidden border border-[#D6B98C]/40 bg-gradient-to-b from-[#2a070d] via-[#120507] to-[#050304] shadow-[0_28px_80px_rgba(0,0,0,0.9),0_0_50px_rgba(158,17,36,0.28)] transition-transform duration-300 ease-out"
+            className="relative w-[185px] sm:w-[215px] md:w-full aspect-[3/4] mx-auto rounded-2xl overflow-hidden border border-[#C9A96E]/35 bg-gradient-to-b from-[#101014] via-[#08080A] to-[#040405] shadow-[0_28px_80px_rgba(0,0,0,0.94)] transition-transform duration-300 ease-out"
           >
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-10 opacity-55"
-              style={{
-                background: `radial-gradient(circle at ${tilt.lx}% ${tilt.ly}%, rgba(214,185,140,0.2), transparent 58%)`,
-              }}
-            />
-
             {hasPhoto ? (
               <img
                 src={teacher.photo}

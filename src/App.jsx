@@ -6,7 +6,7 @@ const AdminPage = lazy(() => import('./pages/AdminPage.jsx'));
 
 function MinimalFallback() {
   return (
-    <div className="min-h-screen w-full bg-[#050304] text-[#D6B98C] flex items-center justify-center">
+    <div className="min-h-screen w-full bg-[#040405] text-[#C9A96E] flex items-center justify-center">
       <span className="text-[11px] tracking-[0.38em] uppercase">XII E IPS</span>
     </div>
   );

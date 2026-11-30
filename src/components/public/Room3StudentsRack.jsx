@@ -164,7 +164,7 @@ export default function Room3StudentsRack({
               data-student-card={student.id}
               className={`absolute w-[225px] h-[320px] sm:w-[258px] sm:h-[368px] md:w-[292px] md:h-[414px] rounded-2xl overflow-hidden cursor-pointer border transition-shadow duration-300 ${
                 isCurrent
-                  ? 'border-[#D6B98C]/75 shadow-[0_28px_85px_rgba(158,17,36,0.5),0_0_30px_rgba(214,185,140,0.12)]'
+                  ? 'border-[#C9A96E]/70 shadow-[0_30px_85px_rgba(0,0,0,0.95)]'
                   : 'border-white/10 brightness-50'
               }`}
             >
@@ -177,9 +177,9 @@ export default function Room3StudentsRack({
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <div className="w-full h-full bg-gradient-to-b from-[#2b070e] via-[#120407] to-[#050304] flex flex-col items-center justify-center relative">
-                  <div className="absolute inset-3 border border-[#D6B98C]/18 rounded-xl pointer-events-none" />
-                  <span className="type-monument text-5xl text-[#D6B98C]/80 tracking-[0.2em]">
+                <div className="w-full h-full bg-gradient-to-b from-[#101014] via-[#08080A] to-[#040405] flex flex-col items-center justify-center relative">
+                  <div className="absolute inset-3 border border-[#C9A96E]/18 rounded-xl pointer-events-none" />
+                  <span className="type-monument text-5xl text-[#C9A96E]/80 tracking-[0.2em]">
                     {getMonogram(student.name)}
                   </span>
                 </div>
@@ -248,7 +248,7 @@ export default function Room3StudentsRack({
       >
         {selectedStudent && (
           <div className="grid sm:grid-cols-[150px_1fr] gap-5 items-start">
-            <div className="w-[140px] sm:w-full aspect-[3/4] mx-auto rounded-lg overflow-hidden border border-[#D6B98C]/35 bg-gradient-to-b from-[#2a070d] to-[#050304] flex items-center justify-center">
+            <div className="w-[140px] sm:w-full aspect-[3/4] mx-auto rounded-lg overflow-hidden border border-[#C9A96E]/35 bg-gradient-to-b from-[#101014] to-[#040405] flex items-center justify-center">
               {selectedStudent.photo && !brokenPhotos[selectedStudent.id] ? (
                 <img
                   src={selectedStudent.photo}

@@ -1,31 +1,31 @@
 {
   "suite": "isolated-lightweight-admin",
-  "startedAt": "2026-11-30T08:03:50.401Z",
+  "startedAt": "2026-11-30T08:46:18.338Z",
   "checks": [
     {
       "name": "/admin loads lightweight UI without Three.js, GSAP, or Lenis",
       "status": "pass",
-      "durationMs": 1156
+      "durationMs": 1005
     },
     {
       "name": "Admin PIN login rejects wrong PIN and authenticates default PIN adminxiiips",
       "status": "pass",
-      "durationMs": 286
+      "durationMs": 307
     },
     {
       "name": "Wali Kelas WebP compression + cloud upload + save",
       "status": "pass",
-      "durationMs": 496
+      "durationMs": 517
     },
     {
       "name": "32 Official Students tab lists exact roster and saves student quote + WebP photo",
       "status": "pass",
-      "durationMs": 194
+      "durationMs": 153
     },
     {
       "name": "Foto Kenangan & Moderasi Pesan tabs add memory, edit message words, and delete message",
       "status": "pass",
-      "durationMs": 695
+      "durationMs": 715
     }
   ],
   "browserErrors": []
