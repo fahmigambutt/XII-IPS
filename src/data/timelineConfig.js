@@ -69,6 +69,7 @@ export function applyStageEnvelope(el, p, win, prefersReduced = false) {
       el.style.visibility = 'hidden';
       el.style.opacity = '0';
       el.style.pointerEvents = 'none';
+      el.dataset.interactive = 'false';
     }
     return { visible: false, enter: 0, exit: 0 };
   }
@@ -81,7 +82,8 @@ export function applyStageEnvelope(el, p, win, prefersReduced = false) {
   const opacity = clamp01(Math.min(enter, 1 - exit));
   el.style.visibility = opacity > 0.004 ? 'visible' : 'hidden';
   el.style.opacity = opacity.toFixed(4);
-  el.style.pointerEvents = opacity > 0.45 ? 'auto' : 'none';
+  el.style.pointerEvents = 'none';
+  el.dataset.interactive = opacity > 0.45 ? 'true' : 'false';
 
   if (prefersReduced || (enterRaw >= 1 && exitRaw <= 0)) {
     el.style.transform = 'none';

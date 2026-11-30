@@ -47,8 +47,9 @@ export default function Room2Teacher({ teacher, subscribeTimeline }) {
     <section
       ref={sectionRef}
       aria-labelledby="room2-heading"
+      data-interactive="false"
       style={{ visibility: 'hidden', opacity: 0, pointerEvents: 'none' }}
-      className="absolute inset-0 w-full h-full px-5 sm:px-8 flex flex-col items-center justify-center will-change-[transform,opacity]"
+      className="stage-room absolute inset-0 w-full h-full px-5 sm:px-8 flex flex-col items-center justify-center will-change-[transform,opacity]"
     >
       <div className="relative z-10 max-w-4xl w-full mx-auto flex flex-col items-center">
         {/* Pure Floating Editorial Title (Zero Boxes) */}
@@ -65,7 +66,7 @@ export default function Room2Teacher({ teacher, subscribeTimeline }) {
           style={{ perspective: '1200px' }}
           className="w-full max-w-3xl grid md:grid-cols-[230px_1fr] gap-8 sm:gap-12 items-center"
         >
-          {/* Floating 3D Portrait Frame */}
+          {/* Floating 3D Royal Maroon Portrait Frame */}
           <div
             onPointerMove={handlePointerMove}
             onPointerLeave={resetTilt}
@@ -73,7 +74,7 @@ export default function Room2Teacher({ teacher, subscribeTimeline }) {
               transform: `rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg)`,
               transformStyle: 'preserve-3d',
             }}
-            className="relative w-[185px] sm:w-[215px] md:w-full aspect-[3/4] mx-auto rounded-2xl overflow-hidden border border-[#C9A96E]/35 bg-gradient-to-b from-[#101014] via-[#08080A] to-[#040405] shadow-[0_28px_80px_rgba(0,0,0,0.94)] transition-transform duration-300 ease-out"
+            className="stage-hit luxury-maroon-card luxury-maroon-card-active relative w-[185px] sm:w-[215px] md:w-full aspect-[3/4] mx-auto rounded-2xl overflow-hidden transition-transform duration-300 ease-out"
           >
             {hasPhoto ? (
               <img
@@ -85,11 +86,11 @@ export default function Room2Teacher({ teacher, subscribeTimeline }) {
               />
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center relative">
-                <div className="absolute inset-3 border border-[#D6B98C]/18 rounded-xl pointer-events-none" />
-                <span className="type-monument text-5xl text-[#D6B98C]/85 tracking-[0.2em]">
+                <div className="absolute inset-3 border border-[#DFC292]/26 rounded-xl pointer-events-none" />
+                <span className="type-monument text-5xl text-[#DFC292]/92 tracking-[0.2em] drop-shadow-[0_4px_18px_rgba(0,0,0,0.8)]">
                   {getMonogram(name)}
                 </span>
-                <span className="mt-3 text-[0.62rem] tracking-[0.32em] uppercase text-[#D6B98C]/60">
+                <span className="mt-3 text-[0.62rem] tracking-[0.32em] uppercase text-[#DFC292]/75">
                   WALI KELAS
                 </span>
               </div>
@@ -123,7 +124,7 @@ export default function Room2Teacher({ teacher, subscribeTimeline }) {
               <button
                 type="button"
                 onClick={() => setModalOpen(true)}
-                className="ghost-action min-h-[44px] py-2 text-xs tracking-[0.28em] uppercase cursor-pointer"
+                className="stage-hit ghost-action min-h-[44px] py-2 text-xs tracking-[0.28em] uppercase cursor-pointer"
               >
                 <span>Lihat Pesan Wali Kelas</span>
                 <ArrowUpRight className="w-4 h-4 text-[#D6B98C]" />

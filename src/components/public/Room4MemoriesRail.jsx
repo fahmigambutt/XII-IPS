@@ -81,16 +81,10 @@ export default function Room4MemoriesRail({
   return (
     <section
       ref={sectionRef}
-      onTouchStart={(e) => {
-        touchStartX.current = e.touches[0].clientX;
-      }}
-      onTouchEnd={(e) => {
-        const diff = touchStartX.current - e.changedTouches[0].clientX;
-        if (Math.abs(diff) > 45) scrollToFrame(activeIndex + (diff > 0 ? 1 : -1));
-      }}
       aria-label="Galeri Foto Kenangan 35mm"
+      data-interactive="false"
       style={{ visibility: 'hidden', opacity: 0, pointerEvents: 'none' }}
-      className="absolute inset-0 w-full h-full overflow-hidden flex flex-col justify-between py-6 sm:py-8 px-5 sm:px-8 select-none touch-pan-y will-change-[transform,opacity]"
+      className="stage-room absolute inset-0 w-full h-full overflow-hidden flex flex-col justify-between py-6 sm:py-8 px-5 sm:px-8 select-none will-change-[transform,opacity]"
     >
       {/* Header — Pure Floating Text (Zero Pill Box) */}
       <div className="z-20 flex items-center justify-between max-w-6xl w-full mx-auto pt-14 sm:pt-16 gap-4">
@@ -104,7 +98,7 @@ export default function Room4MemoriesRail({
         <button
           type="button"
           onClick={handleSkip}
-          className="ghost-action min-h-[44px] py-2 text-[0.7rem] tracking-[0.26em] uppercase cursor-pointer"
+          className="stage-hit ghost-action min-h-[44px] py-2 text-[0.7rem] tracking-[0.26em] uppercase cursor-pointer"
         >
           <span>Lewati ↓</span>
         </button>
@@ -133,6 +127,13 @@ export default function Room4MemoriesRail({
           return (
             <article
               key={item.id}
+              onTouchStart={(e) => {
+                touchStartX.current = e.touches[0].clientX;
+              }}
+              onTouchEnd={(e) => {
+                const diff = touchStartX.current - e.changedTouches[0].clientX;
+                if (Math.abs(diff) > 45) scrollToFrame(activeIndex + (diff > 0 ? 1 : -1));
+              }}
               onClick={() => (isCurrent ? setZoomedMemory(item) : scrollToFrame(idx))}
               style={{
                 transform: `translate3d(${translateX.toFixed(1)}px, ${translateY.toFixed(1)}px, ${translateZ.toFixed(1)}px) rotateY(${rotateY.toFixed(2)}deg)`,
@@ -140,23 +141,21 @@ export default function Room4MemoriesRail({
                 zIndex: Math.round(40 - Math.abs(offset) * 10),
                 willChange: 'transform, opacity',
               }}
-              className={`absolute w-[90vw] max-w-[590px] rounded-2xl overflow-hidden bg-[#08080A] border cursor-pointer transition-shadow duration-300 ${
-                isCurrent
-                  ? 'border-[#C9A96E]/70 shadow-[0_32px_90px_rgba(0,0,0,0.95)]'
-                  : 'border-white/10 brightness-50'
+              className={`stage-hit luxury-maroon-card absolute w-[90vw] max-w-[590px] rounded-2xl overflow-hidden cursor-pointer transition-shadow duration-300 ${
+                isCurrent ? 'luxury-maroon-card-active' : 'brightness-[0.58]'
               }`}
             >
               {/* Top 35mm Sprocket Strip */}
-              <div className="type-tabular px-3.5 py-1.5 bg-black/92 border-b border-[#C9A96E]/20 flex items-center justify-between text-[0.58rem] tracking-[0.26em] text-[#C9A96E]/80 uppercase">
+              <div className="type-tabular px-3.5 py-1.5 bg-[#0A0205]/95 border-b border-[#DFC292]/24 flex items-center justify-between text-[0.58rem] tracking-[0.26em] text-[#DFC292]/85 uppercase">
                 <span>
                   {item.code || `FRAME ${String(idx + 1).padStart(2, '0')} // ${item.date || 'ARCHIVE'}`}
                 </span>
                 <span>35MM KODAK VISION · XII E IPS</span>
               </div>
-              <div className="film-sprockets bg-black/92" />
+              <div className="film-sprockets bg-[#0A0205]/95" />
 
               {/* Aspect 16:10 Landscape Viewport */}
-              <div className="relative aspect-[16/10] w-full bg-gradient-to-br from-[#101014] via-[#08080A] to-[#040405] overflow-hidden">
+              <div className="relative aspect-[16/10] w-full bg-gradient-to-br from-[#4A0816] via-[#1C040A] to-[#070204] overflow-hidden">
                 {hasPhoto ? (
                   <img
                     src={item.photo}
@@ -167,24 +166,24 @@ export default function Room4MemoriesRail({
                   />
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center relative">
-                    <div className="absolute inset-4 border border-dashed border-[#D6B98C]/20 rounded-lg pointer-events-none" />
-                    <Film className="w-8 h-8 text-[#D6B98C]/55 mb-3" />
+                    <div className="absolute inset-4 border border-dashed border-[#DFC292]/28 rounded-lg pointer-events-none" />
+                    <Film className="w-8 h-8 text-[#DFC292]/68 mb-3" />
                     <p className="type-editorial-title text-base sm:text-lg uppercase text-[#F4EFEA]">
                       {item.title}
                     </p>
-                    <p className="type-tabular text-[0.68rem] text-[#D6B98C]/75 tracking-[0.24em] uppercase mt-1.5">
+                    <p className="type-tabular text-[0.68rem] text-[#DFC292]/80 tracking-[0.24em] uppercase mt-1.5">
                       {item.date || 'DOKUMENTASI KELAS'}
                     </p>
                   </div>
                 )}
               </div>
 
-              <div className="film-sprockets bg-black/92" />
-              <div className="px-4 py-2.5 bg-black/92 border-t border-[#D6B98C]/20 flex items-center justify-between gap-3">
-                <span className="type-poetic italic text-base text-[#F4EFEA]/90 truncate">
+              <div className="film-sprockets bg-[#0A0205]/95" />
+              <div className="px-4 py-2.5 bg-[#0A0205]/95 border-t border-[#DFC292]/24 flex items-center justify-between gap-3">
+                <span className="type-poetic italic text-base text-[#F4EFEA]/92 truncate">
                   {item.title}
                 </span>
-                <span className="type-tabular text-[0.65rem] text-[#D6B98C] shrink-0">
+                <span className="type-tabular text-[0.65rem] text-[#DFC292] shrink-0">
                   {String(idx + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
                 </span>
               </div>
@@ -199,7 +198,7 @@ export default function Room4MemoriesRail({
           <h3 className="type-editorial-title text-sm sm:text-base text-[#F4EFEA] tracking-wider">
             {activeItem?.title}
             {activeItem?.date ? (
-              <span className="type-tabular text-[#D6B98C] text-xs ml-2">({activeItem.date})</span>
+              <span className="type-tabular text-[#DFC292] text-xs ml-2">({activeItem.date})</span>
             ) : null}
           </h3>
           {activeItem?.description && (
@@ -219,7 +218,7 @@ export default function Room4MemoriesRail({
             style={{ '--scrubber-pct': scrubberPct }}
             aria-label="Geser frame foto kenangan"
             onChange={(e) => scrollToFrame(Number(e.target.value))}
-            className="pavilion-scrubber w-full cursor-pointer mt-1"
+            className="stage-hit pavilion-scrubber w-full cursor-pointer mt-1"
           />
         )}
       </div>

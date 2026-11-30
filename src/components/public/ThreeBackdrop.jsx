@@ -2,17 +2,17 @@ import React, { useEffect, useRef, useState } from 'react';
 import { SpaceEngine } from '../../three/SpaceEngine.js';
 
 /**
- * Deterministic minimalist CSS micro-stars used only when WebGL is unavailable,
- * preserving the crisp white, muted silver, and sparse #C9A96E champagne-gold aesthetic.
+ * Deterministic Royal Maroon & Champagne-Gold fallback starfield
+ * used only when a device lacks WebGL support.
  */
-const FALLBACK_STARS = Array.from({ length: 56 }, (_, i) => {
+const FALLBACK_STARS = Array.from({ length: 68 }, (_, i) => {
   const x = ((i * 37 + 13) % 97) + 1.5;
   const y = ((i * 53 + 29) % 95) + 2.5;
-  const isGold = i % 13 === 0;
-  const isSilver = !isGold && i % 3 === 1;
-  const color = isGold ? '#C9A96E' : isSilver ? '#A6ADBA' : '#F8F9FB';
-  const size = i % 6 === 0 ? 2 : 1.25;
-  const opacity = isGold ? 0.78 : isSilver ? 0.62 : 0.86;
+  const isGold = i % 3 === 0;
+  const isRose = !isGold && i % 5 === 0;
+  const color = isGold ? '#DFC292' : isRose ? '#F2CFD6' : '#FAF6F2';
+  const size = i % 6 === 0 ? 2.2 : 1.3;
+  const opacity = isGold ? 0.85 : 0.72;
   return { id: i, x, y, color, size, opacity };
 });
 
@@ -40,7 +40,7 @@ export default function ThreeBackdrop({ engineRef }) {
 
   return (
     <div
-      className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-[#040405]"
+      className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-[#060204]"
       aria-hidden="true"
       data-webgl-status={webglFailed ? 'fallback' : 'active'}
     >
@@ -48,7 +48,8 @@ export default function ThreeBackdrop({ engineRef }) {
         <div
           className="relative w-full h-full"
           style={{
-            background: 'linear-gradient(180deg, #040405 0%, #0A0A0C 50%, #040405 100%)',
+            background:
+              'linear-gradient(145deg, #060204 0%, #26040C 38%, #090205 68%, #380611 100%)',
           }}
         >
           {FALLBACK_STARS.map((s) => (

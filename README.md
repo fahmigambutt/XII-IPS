@@ -70,8 +70,6 @@ npm run domain:check
 - **Domain Utama:** `https://ipsbetheone.my.id` (serta redirect `https://www.ipsbetheone.my.id`)
 - **Domain Mirror Vercel:** `https://kelasips.vercel.app`
 - **Backend API & D1:** `https://xii-ips.fahmigambutt.workers.dev`
-- **Konfigurasi DNS Proyek `kelasips`:**
-  - **Opsi Nameserver Vercel:** `ns1.vercel-dns.com`, `ns2.vercel-dns.com`
-  - **Opsi DNS Record (`ns3.domainmurah.net`, `ns4.domainmurah.net`):**
-    - Record `A` — Host `@` -> `216.198.79.1`
-    - Record `CNAME` — Host `www` -> `79992a6e3a8b95a0.vercel-dns-017.com`
+- **Konfigurasi DNS Proyek `kelasips` (`ns3.domainmurah.net`, `ns4.domainmurah.net` — Tab DNS DomainMurah):**
+  - Record `A` — Host `@` -> `216.198.79.1`
+  - Record `CNAME` — Host `www` -> `79992a6e3a8b95a0.vercel-dns-017.com`

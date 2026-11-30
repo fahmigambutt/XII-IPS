@@ -41,6 +41,7 @@ export default function Room6Closing({ closing, onReplay, subscribeTimeline }) {
           section.style.visibility = 'hidden';
           section.style.opacity = '0';
           section.style.pointerEvents = 'none';
+          section.dataset.interactive = 'false';
         }
         return;
       }
@@ -48,7 +49,7 @@ export default function Room6Closing({ closing, onReplay, subscribeTimeline }) {
       const stageIn = easeOutCubic(rangeProgress(p, win.start, win.start + 0.018));
       section.style.visibility = 'visible';
       section.style.opacity = stageIn.toFixed(4);
-      section.style.pointerEvents = stageIn > 0.4 ? 'auto' : 'none';
+      section.style.pointerEvents = 'none';
 
       // Phase 1: Epilogue lines rise smoothly (0.912 -> 0.948) and gently dim as curtains close
       if (epilogueWrapRef.current) {
@@ -91,10 +92,10 @@ export default function Room6Closing({ closing, onReplay, subscribeTimeline }) {
       }
 
       // Phase 3: Borderless Minimalist Replay Prompt (0.985 -> 0.998)
+      const rIn = easeOutCubic(rangeProgress(p, 0.984, 0.997));
+      section.dataset.interactive = rIn > 0.5 ? 'true' : 'false';
       if (replayPromptRef.current) {
-        const rIn = easeOutCubic(rangeProgress(p, 0.984, 0.997));
         replayPromptRef.current.style.opacity = rIn.toFixed(3);
-        replayPromptRef.current.style.pointerEvents = rIn > 0.5 ? 'auto' : 'none';
         replayPromptRef.current.style.transform = prefersReduced
           ? 'translate3d(-50%, 0, 0)'
           : `translate3d(-50%, ${((1 - rIn) * 12).toFixed(1)}px, 0)`;
@@ -106,8 +107,9 @@ export default function Room6Closing({ closing, onReplay, subscribeTimeline }) {
     <section
       ref={sectionRef}
       aria-label="Penutup dan Epilog XII E IPS"
+      data-interactive="false"
       style={{ visibility: 'hidden', opacity: 0, pointerEvents: 'none' }}
-      className="absolute inset-0 w-full h-full overflow-hidden flex items-center justify-center select-none will-change-[opacity]"
+      className="stage-room absolute inset-0 w-full h-full overflow-hidden flex items-center justify-center select-none will-change-[opacity]"
     >
       {/* Phase 1: Pure Floating Poetic Epilogue in Deep Space */}
       <div
@@ -168,7 +170,7 @@ export default function Room6Closing({ closing, onReplay, subscribeTimeline }) {
           type="button"
           onClick={onReplay}
           data-testid="replay-from-start"
-          className="ghost-action min-h-[48px] px-6 py-2 flex-col gap-2.5 cursor-pointer"
+          className="stage-hit ghost-action min-h-[48px] px-6 py-2 flex-col gap-2.5 cursor-pointer"
         >
           <span className="scroll-thread-line w-[1px] h-8 bg-gradient-to-t from-[#D6B98C] to-transparent origin-bottom" />
           <span className="text-[0.63rem] tracking-[0.46em] uppercase text-[#D6B98C]/90 whitespace-nowrap">

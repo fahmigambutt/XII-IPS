@@ -44,7 +44,7 @@ export default function Room1Opening({ meta, subscribeTimeline }) {
       const roomExit = easeInCubic(rangeProgress(p, 0.125, win.end));
       const roomOpacity = 1 - roomExit;
       section.style.opacity = roomOpacity.toFixed(4);
-      section.style.pointerEvents = roomOpacity > 0.3 ? 'auto' : 'none';
+      section.style.pointerEvents = 'none';
 
       // 1. Crimson Velvet Curtains part (0.000 -> 0.048)
       const cMain = easeInOutCubic(rangeProgress(p, 0, 0.045));
@@ -123,7 +123,7 @@ export default function Room1Opening({ meta, subscribeTimeline }) {
     <section
       ref={sectionRef}
       aria-label="Pembukaan XII E IPS"
-      className="absolute inset-0 w-full h-full overflow-hidden flex items-center justify-center select-none will-change-[opacity,transform]"
+      className="stage-room absolute inset-0 w-full h-full overflow-hidden flex items-center justify-center select-none will-change-[opacity,transform]"
     >
       {/* Phase 2: Z-Axis Fly-Through Text */}
       <div

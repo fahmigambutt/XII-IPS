@@ -53,6 +53,7 @@ export default function PavilionModal({ open, onClose, title, subtitle = '', chi
   return (
     <dialog
       ref={dialogRef}
+      data-lenis-prevent
       {...{ closedby: 'any' }}
       aria-labelledby={titleId}
       className={`pavilion-dialog ${maxWidthClass} p-0 text-[#F4EFEA]`}

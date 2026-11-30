@@ -70,7 +70,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const report = await inspectCustomDomain();
   console.log(`\n=== Status Domain: ${report.domain} ===`);
   console.log(`Nameserver aktif : ${report.nameservers.join(', ') || '(belum terdeteksi)'}`);
-  console.log(`Record A (@)     : ${report.apexA.join(', ') || '(BELUM DIISI — arahkan @ ke 216.198.79.1 atau ganti NS ke ns1.vercel-dns.com & ns2.vercel-dns.com)'}`);
+  console.log(`Record A (@)     : ${report.apexA.join(', ') || '(BELUM DIISI — arahkan @ ke 216.198.79.1 di tab DNS DomainMurah)'}`);
   console.log(`Record CNAME www : ${report.wwwCname.join(', ') || report.wwwA.join(', ') || '(BELUM DIISI — arahkan www ke 79992a6e3a8b95a0.vercel-dns-017.com)'}`);
   for (const [origin, state] of Object.entries(report.originChecks)) {
     console.log(`Izin Backend API : ${origin} -> ${state.allowed ? 'AKTIF (Diizinkan)' : `DITOLAK (HTTP ${state.status})`}`);

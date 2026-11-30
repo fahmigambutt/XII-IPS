@@ -1,15 +1,1 @@
-{
-  "status": "PASS",
-  "soundBox": {
-    "x": 270,
-    "y": 15.5,
-    "width": 44,
-    "height": 44
-  },
-  "adminBox": {
-    "x": 326,
-    "y": 15.5,
-    "width": 44,
-    "height": 44
-  }
-}
+{"status":"PASS","soundBox":{"x":270,"y":15.5,"width":44,"height":44},"adminBox":{"x":326,"y":15.5,"width":44,"height":44},"headingSwipeDelta":305,"cardSwipeDelta":305,"epilogueSwipeDelta":305}

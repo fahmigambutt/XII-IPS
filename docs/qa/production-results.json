@@ -2,7 +2,7 @@
   "suite": "production-qa",
   "perf": {
     "cls": 0.00003335871859996571,
-    "lcp": 676
+    "lcp": 788
   },
   "results": [
     {

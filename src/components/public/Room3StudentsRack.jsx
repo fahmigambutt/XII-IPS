@@ -97,11 +97,10 @@ export default function Room3StudentsRack({
   return (
     <section
       ref={sectionRef}
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
       aria-label="Galeri 32 Anggota Kelas XII E IPS"
+      data-interactive="false"
       style={{ visibility: 'hidden', opacity: 0, pointerEvents: 'none' }}
-      className="absolute inset-0 w-full h-full overflow-hidden flex flex-col justify-between py-6 sm:py-8 px-5 sm:px-8 select-none touch-pan-y will-change-[transform,opacity]"
+      className="stage-room absolute inset-0 w-full h-full overflow-hidden flex flex-col justify-between py-6 sm:py-8 px-5 sm:px-8 select-none will-change-[transform,opacity]"
     >
       {/* Top Room Header — Pure Floating Text Controls (Zero Pill Boxes) */}
       <div className="z-20 flex items-center justify-between max-w-6xl w-full mx-auto pt-14 sm:pt-16 gap-4">
@@ -116,16 +115,16 @@ export default function Room3StudentsRack({
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            className="ghost-action min-h-[44px] py-2 text-[0.7rem] tracking-[0.26em] uppercase cursor-pointer"
+            className="stage-hit ghost-action min-h-[44px] py-2 text-[0.7rem] tracking-[0.26em] uppercase cursor-pointer"
           >
-            <Search className="w-3.5 h-3.5 text-[#D6B98C]" />
+            <Search className="w-3.5 h-3.5 text-[#DFC292]" />
             <span>Cari Nama</span>
           </button>
 
           <button
             type="button"
             onClick={handleSkipRoom}
-            className="ghost-action min-h-[44px] py-2 text-[0.7rem] tracking-[0.26em] uppercase cursor-pointer"
+            className="stage-hit ghost-action min-h-[44px] py-2 text-[0.7rem] tracking-[0.26em] uppercase cursor-pointer"
           >
             <span>Lewati ke Kenangan ↓</span>
           </button>
@@ -154,6 +153,8 @@ export default function Room3StudentsRack({
           return (
             <article
               key={student.id}
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
               onClick={() => (isCurrent ? setSelectedStudent(student) : scrollToStudent(idx))}
               style={{
                 transform: `translate3d(${translateX.toFixed(1)}px, 0px, ${translateZ.toFixed(1)}px) rotateY(${rotateY.toFixed(2)}deg) scale(${scale.toFixed(3)})`,
@@ -162,10 +163,8 @@ export default function Room3StudentsRack({
                 willChange: 'transform, opacity',
               }}
               data-student-card={student.id}
-              className={`absolute w-[225px] h-[320px] sm:w-[258px] sm:h-[368px] md:w-[292px] md:h-[414px] rounded-2xl overflow-hidden cursor-pointer border transition-shadow duration-300 ${
-                isCurrent
-                  ? 'border-[#C9A96E]/70 shadow-[0_30px_85px_rgba(0,0,0,0.95)]'
-                  : 'border-white/10 brightness-50'
+              className={`stage-hit luxury-maroon-card absolute w-[225px] h-[320px] sm:w-[258px] sm:h-[368px] md:w-[292px] md:h-[414px] rounded-2xl overflow-hidden cursor-pointer transition-shadow duration-300 ${
+                isCurrent ? 'luxury-maroon-card-active' : 'brightness-[0.58]'
               }`}
             >
               {hasPhoto ? (
@@ -177,28 +176,28 @@ export default function Room3StudentsRack({
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <div className="w-full h-full bg-gradient-to-b from-[#101014] via-[#08080A] to-[#040405] flex flex-col items-center justify-center relative">
-                  <div className="absolute inset-3 border border-[#C9A96E]/18 rounded-xl pointer-events-none" />
-                  <span className="type-monument text-5xl text-[#C9A96E]/80 tracking-[0.2em]">
+                <div className="w-full h-full flex flex-col items-center justify-center relative">
+                  <div className="absolute inset-3 border border-[#DFC292]/24 rounded-xl pointer-events-none" />
+                  <span className="type-monument text-5xl text-[#DFC292]/90 tracking-[0.2em] drop-shadow-[0_4px_18px_rgba(0,0,0,0.85)]">
                     {getMonogram(student.name)}
                   </span>
                 </div>
               )}
 
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/72 to-transparent p-4">
-                <p className="type-tabular text-[0.62rem] tracking-[0.3em] text-[#D6B98C]">
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#080204]/98 via-[#1E040A]/84 to-transparent p-4">
+                <p className="type-tabular text-[0.62rem] tracking-[0.3em] text-[#DFC292]">
                   NO. {String(idx + 1).padStart(2, '0')} / {total}
                 </p>
                 <h3 className="type-editorial-title text-xs sm:text-sm md:text-base text-[#F4EFEA] truncate mt-0.5 tracking-wider">
                   {student.name}
                 </h3>
                 {student.nickname && (
-                  <p className="type-poetic italic text-xs text-[#F4EFEA]/75 truncate">
+                  <p className="type-poetic italic text-xs text-[#F4EFEA]/78 truncate">
                     “{student.nickname}”
                   </p>
                 )}
                 {isCurrent && (
-                  <span className="inline-block mt-2 text-[0.6rem] tracking-[0.26em] uppercase text-[#D6B98C]/90">
+                  <span className="inline-block mt-2 text-[0.6rem] tracking-[0.26em] uppercase text-[#DFC292]/92">
                     Ketuk untuk Detail
                   </span>
                 )}
@@ -210,7 +209,7 @@ export default function Room3StudentsRack({
 
       {/* Bottom Controls: Tabular Counter, Active Name, Pure Borderless DETAIL Action, Scrubber */}
       <div className="z-20 max-w-xl w-full mx-auto flex flex-col items-center gap-2.5 pb-2">
-        <div className="flex items-center justify-between w-full text-xs text-[#D6B98C] tracking-[0.22em] gap-3">
+        <div className="flex items-center justify-between w-full text-xs text-[#DFC292] tracking-[0.22em] gap-3">
           <span className="type-tabular shrink-0 text-[0.72rem]">
             {String(activeIndex + 1).padStart(2, '0')} / {total}
           </span>
@@ -220,7 +219,7 @@ export default function Room3StudentsRack({
           <button
             type="button"
             onClick={() => currentStudent && setSelectedStudent(currentStudent)}
-            className="ghost-action shrink-0 min-h-[40px] py-1.5 text-[0.68rem] tracking-[0.28em] uppercase cursor-pointer"
+            className="stage-hit ghost-action shrink-0 min-h-[40px] py-1.5 text-[0.68rem] tracking-[0.28em] uppercase cursor-pointer"
           >
             <span>Detail ↗</span>
           </button>
@@ -235,7 +234,7 @@ export default function Room3StudentsRack({
           style={{ '--scrubber-pct': scrubberPct }}
           aria-label="Geser urutan 32 anggota kelas"
           onChange={(e) => scrollToStudent(Number(e.target.value))}
-          className="pavilion-scrubber w-full cursor-pointer"
+          className="stage-hit pavilion-scrubber w-full cursor-pointer"
         />
       </div>
 
@@ -248,7 +247,7 @@ export default function Room3StudentsRack({
       >
         {selectedStudent && (
           <div className="grid sm:grid-cols-[150px_1fr] gap-5 items-start">
-            <div className="w-[140px] sm:w-full aspect-[3/4] mx-auto rounded-lg overflow-hidden border border-[#C9A96E]/35 bg-gradient-to-b from-[#101014] to-[#040405] flex items-center justify-center">
+            <div className="luxury-maroon-card w-[140px] sm:w-full aspect-[3/4] mx-auto rounded-lg overflow-hidden flex items-center justify-center">
               {selectedStudent.photo && !brokenPhotos[selectedStudent.id] ? (
                 <img
                   src={selectedStudent.photo}
