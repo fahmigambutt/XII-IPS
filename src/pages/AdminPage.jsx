@@ -59,11 +59,15 @@ export default function AdminPage() {
     });
   }, [authed]);
 
-  const handleSave = async () => {
+  const handleSave = async (overrideData) => {
+    const payload =
+      overrideData && typeof overrideData === 'object' && !('nativeEvent' in overrideData)
+        ? overrideData
+        : data;
     setSaving(true);
     setToast('');
     try {
-      const res = await savePavilionData(data);
+      const res = await savePavilionData(payload);
       setData(res.data);
       setSyncMode(res.mode);
       setToast(
@@ -212,8 +216,15 @@ export default function AdminPage() {
         {activeTab === 'messages' && (
           <AdminMessagesTab
             messages={data.messages}
+            students={data.students}
+            teacherName={data.teacher?.name}
             onChange={(messages) => setData((prev) => ({ ...prev, messages }))}
-            onSave={handleSave}
+            onSave={() => handleSave()}
+            onSaveMessages={(messages) => {
+              const next = { ...data, messages };
+              setData(next);
+              return handleSave(next);
+            }}
             saving={saving}
           />
         )}

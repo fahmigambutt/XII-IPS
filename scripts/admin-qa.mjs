@@ -123,16 +123,31 @@ try {
     assert.equal(pub.students[31].quote, 'Sampai jumpa di puncak kesuksesan!');
   });
 
-  await check('Foto Kenangan & Moderasi Pesan tabs add memory and hide message cleanly', async () => {
+  await check('Foto Kenangan & Moderasi Pesan tabs add memory, edit message words, and delete message', async () => {
     await page.getByRole('button', { name: 'Foto Kenangan' }).click();
     await page.getByRole('button', { name: 'Tambah Momen' }).click();
     await page.getByRole('button', { name: 'Simpan Semua Kenangan' }).click();
     await page.getByRole('status').waitFor();
 
     await page.getByRole('button', { name: 'Moderasi Pesan' }).click();
-    await page.getByRole('button', { name: 'Sembunyikan' }).first().click();
-    await page.getByRole('button', { name: 'Simpan Moderasi' }).click();
+    const initialCount = (await (await fetch(`${apiTarget}/api/pavilion`)).json()).messages.length;
+
+    // Edit first message body & theme inline and verify immediate persistence
+    await page.getByRole('button', { name: 'Edit' }).first().click();
+    await page.getByLabel('Edit isi pesan').fill('Pesan setelah diedit kata-katanya oleh admin.');
+    await page.getByLabel('Edit tema kartu').selectOption('Gold');
+    await page.getByRole('button', { name: 'Simpan Edit' }).click();
     await page.getByRole('status').waitFor();
+
+    const afterEdit = await (await fetch(`${apiTarget}/api/pavilion`)).json();
+    assert.equal(afterEdit.messages[0].body, 'Pesan setelah diedit kata-katanya oleh admin.');
+    assert.equal(afterEdit.messages[0].theme, 'Gold');
+
+    // Delete first message and verify immediate persistence
+    await page.getByRole('button', { name: 'Hapus' }).first().click();
+    await page.waitForTimeout(300);
+    const afterDelete = await (await fetch(`${apiTarget}/api/pavilion`)).json();
+    assert.equal(afterDelete.messages.length, initialCount - 1);
   });
 
   assert.deepEqual(results.browserErrors, []);

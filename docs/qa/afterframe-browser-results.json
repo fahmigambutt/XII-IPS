@@ -2,32 +2,32 @@
   "suite": "crimson-pavilion-public-qa",
   "results": [
     {
-      "name": "Room 1 Opera Velvet curtains part cleanly without vertical seam bar or room counters",
+      "name": "Room 1 Opera Velvet curtains & borderless HUD render in pure outer space",
       "status": "PASS",
       "detail": ""
     },
     {
-      "name": "Room 2 displays Perdini Adma Sari, S.Pd. cleanly without horizon cut-off artifacts",
+      "name": "Room 2 displays Perdini Adma Sari, S.Pd. with zero Room 1 remnant and borderless text CTA",
       "status": "PASS",
       "detail": ""
     },
     {
-      "name": "Room 3 3D Boutique Rack virtualizes <= 7 DOM cards and jumps accurately to #32 ZASKIA",
+      "name": "Room 3 virtualizes <= 7 cards, jumps to #32 ZASKIA, and leaves zero remnant on Bridge 3->4",
       "status": "PASS",
       "detail": ""
     },
     {
-      "name": "Room 4 Diagonal 35mm Film Rail renders sprocket frames and cinema shutter entrance",
+      "name": "Room 4 Diagonal 35mm Film Rail renders cleanly in isolated 3D stage",
       "status": "PASS",
       "detail": ""
     },
     {
-      "name": "Room 5 Anonymous Constellation creates 3D card and flips 180 degrees",
+      "name": "Room 5 Anonymous Constellation renders without shadow seam and flips 3D cards 180 degrees",
       "status": "PASS",
       "detail": ""
     },
     {
-      "name": "Room 6 Closing Velvet Curtain seals with borderless clickable replay prompt that returns to top",
+      "name": "Room 6 Closing Velvet Curtain seals cleanly and borderless replay returns to top",
       "status": "PASS",
       "detail": ""
     }

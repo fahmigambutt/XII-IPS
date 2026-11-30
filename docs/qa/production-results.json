@@ -1,14 +1,14 @@
 {
   "suite": "production-qa",
   "perf": {
-    "cls": 0.00008722350823045268,
-    "lcp": 836
+    "cls": 0.00003335871859996571,
+    "lcp": 668
   },
   "results": [
     {
       "name": "Built dist serves / under production CSP with low CLS",
       "status": "PASS",
-      "detail": "CLS=0.0001"
+      "detail": "CLS=0.0000"
     },
     {
       "name": "Production /admin SPA route isolates chunks and persists updates to SQLite",

@@ -79,8 +79,8 @@ try {
     if (vp.width === 390 || vp.width === 1440) {
       await page.goto(`${baseUrl}/`);
       await page.waitForFunction(() => document.documentElement.dataset.ready === 'true');
-      await page.evaluate(() => window.scrollTo(0, Math.round(window.innerHeight * 1.9)));
-      await page.waitForTimeout(300);
+      await page.evaluate(() => window.__PAVILION__.scrollToProgress(0.11, true));
+      await page.waitForTimeout(280);
       await page.screenshot({ path: join(projectDir, `docs/qa/responsive-${vp.label}.png`) });
     }
 

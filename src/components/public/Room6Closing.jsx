@@ -1,13 +1,16 @@
 import React, { useEffect, useRef } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import TheatricalCurtains from './TheatricalCurtains.jsx';
+import {
+  ROOM_WINDOWS,
+  easeInOutCubic,
+  easeOutCubic,
+  rangeProgress,
+} from '../../data/timelineConfig.js';
 
-gsap.registerPlugin(ScrollTrigger);
-
-export default function Room6Closing({ closing, onReplay }) {
+export default function Room6Closing({ closing, onReplay, subscribeTimeline }) {
   const sectionRef = useRef(null);
-  const epilogueRef = useRef(null);
+  const epilogueWrapRef = useRef(null);
+  const curtainWrapRef = useRef(null);
   const leftMainRef = useRef(null);
   const rightMainRef = useRef(null);
   const leftInnerRef = useRef(null);
@@ -24,88 +27,101 @@ export default function Room6Closing({ closing, onReplay }) {
       ];
 
   useEffect(() => {
+    if (!subscribeTimeline) return undefined;
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const ctx = gsap.context(() => {
-      const lineEls = gsap.utils.toArray('[data-epilogue-line]', epilogueRef.current);
+    const win = ROOM_WINDOWS.room6;
 
-      const tl = gsap.timeline({
-        scrollTrigger: {
-          trigger: sectionRef.current,
-          start: 'top top',
-          end: '+=185%',
-          pin: true,
-          scrub: prefersReduced ? false : 0.85,
-          anticipatePin: 1,
-        },
-      });
+    return subscribeTimeline((p) => {
+      const section = sectionRef.current;
+      if (!section) return;
 
-      // Phase 0% -> 50%: Pure GPU line-by-line poetic rise (zero blur jank)
-      tl.fromTo(
-        lineEls,
-        { opacity: 0, y: 26 },
-        {
-          opacity: 1,
-          y: 0,
-          stagger: 0.09,
-          duration: 0.34,
-          ease: 'power3.out',
-        },
-        0.04,
-      );
+      // Completely hidden before Room 6 starts — zero shadow leakage into Room 5
+      if (p < win.start) {
+        if (section.style.visibility !== 'hidden') {
+          section.style.visibility = 'hidden';
+          section.style.opacity = '0';
+          section.style.pointerEvents = 'none';
+        }
+        return;
+      }
 
-      // Phase 52% -> 90%: Grand Opera Crimson Velvet Curtains sweep closed
-      tl.fromTo(
-        leftInnerRef.current,
-        { xPercent: -104, scaleX: 0.9, opacity: 0 },
-        { xPercent: 0, scaleX: 1, opacity: 0.95, duration: 0.34, ease: 'power2.inOut' },
-        0.5,
-      )
-        .fromTo(
-          rightInnerRef.current,
-          { xPercent: 104, scaleX: 0.9, opacity: 0 },
-          { xPercent: 0, scaleX: 1, opacity: 0.95, duration: 0.34, ease: 'power2.inOut' },
-          0.5,
-        )
-        .fromTo(
-          leftMainRef.current,
-          { xPercent: -102, scaleX: 0.86 },
-          { xPercent: 0, scaleX: 1, duration: 0.38, ease: 'power2.inOut' },
-          0.54,
-        )
-        .fromTo(
-          rightMainRef.current,
-          { xPercent: 102, scaleX: 0.86 },
-          { xPercent: 0, scaleX: 1, duration: 0.38, ease: 'power2.inOut' },
-          0.54,
-        )
-        // Phase 86% -> 100%: Minimalist borderless "PUTAR ULANG DARI AWAL" prompt at bottom-center
-        .fromTo(
-          replayPromptRef.current,
-          { opacity: 0, y: 12 },
-          { opacity: 1, y: 0, duration: 0.16, ease: 'power3.out' },
-          0.86,
-        );
-    }, sectionRef);
+      const stageIn = easeOutCubic(rangeProgress(p, win.start, win.start + 0.018));
+      section.style.visibility = 'visible';
+      section.style.opacity = stageIn.toFixed(4);
+      section.style.pointerEvents = stageIn > 0.4 ? 'auto' : 'none';
 
-    return () => ctx.revert();
-  }, [lines.length]);
+      // Phase 1: Epilogue lines rise smoothly (0.912 -> 0.948) and gently dim as curtains close
+      if (epilogueWrapRef.current) {
+        const epilogueFadeOut = rangeProgress(p, win.curtainStart, win.curtainEnd - 0.01);
+        epilogueWrapRef.current.style.opacity = (1 - epilogueFadeOut).toFixed(3);
+
+        const nodes = epilogueWrapRef.current.querySelectorAll('[data-epilogue-line]');
+        const count = Math.max(1, nodes.length);
+        nodes.forEach((node, idx) => {
+          const lineStart = win.start + 0.004 + idx * (0.026 / count);
+          const lineEnd = lineStart + 0.018;
+          const t = easeOutCubic(rangeProgress(p, lineStart, lineEnd));
+          node.style.opacity = t.toFixed(3);
+          node.style.transform = prefersReduced
+            ? 'none'
+            : `translate3d(0, ${((1 - t) * 20).toFixed(1)}px, 0)`;
+        });
+      }
+
+      // Phase 2: Grand Opera Crimson Velvet Curtains sweep closed (0.954 -> 0.988)
+      const cInner = easeInOutCubic(rangeProgress(p, win.curtainStart - 0.004, win.curtainEnd - 0.004));
+      const cMain = easeInOutCubic(rangeProgress(p, win.curtainStart, win.curtainEnd));
+
+      if (curtainWrapRef.current) {
+        curtainWrapRef.current.style.visibility = cInner <= 0.001 ? 'hidden' : 'visible';
+      }
+      if (leftInnerRef.current) {
+        leftInnerRef.current.style.transform = `translate3d(${(-(1 - cInner) * 105).toFixed(2)}%, 0, 0) scaleX(${(0.9 + cInner * 0.1).toFixed(3)})`;
+        leftInnerRef.current.style.opacity = (cInner * 0.95).toFixed(3);
+      }
+      if (rightInnerRef.current) {
+        rightInnerRef.current.style.transform = `translate3d(${((1 - cInner) * 105).toFixed(2)}%, 0, 0) scaleX(${(0.9 + cInner * 0.1).toFixed(3)})`;
+        rightInnerRef.current.style.opacity = (cInner * 0.95).toFixed(3);
+      }
+      if (leftMainRef.current) {
+        leftMainRef.current.style.transform = `translate3d(${(-(1 - cMain) * 103).toFixed(2)}%, 0, 0) scaleX(${(0.86 + cMain * 0.14).toFixed(3)})`;
+      }
+      if (rightMainRef.current) {
+        rightMainRef.current.style.transform = `translate3d(${((1 - cMain) * 103).toFixed(2)}%, 0, 0) scaleX(${(0.86 + cMain * 0.14).toFixed(3)})`;
+      }
+
+      // Phase 3: Borderless Minimalist Replay Prompt (0.985 -> 0.998)
+      if (replayPromptRef.current) {
+        const rIn = easeOutCubic(rangeProgress(p, 0.984, 0.997));
+        replayPromptRef.current.style.opacity = rIn.toFixed(3);
+        replayPromptRef.current.style.pointerEvents = rIn > 0.5 ? 'auto' : 'none';
+        replayPromptRef.current.style.transform = prefersReduced
+          ? 'translate3d(-50%, 0, 0)'
+          : `translate3d(-50%, ${((1 - rIn) * 12).toFixed(1)}px, 0)`;
+      }
+    });
+  }, [subscribeTimeline, lines.length]);
 
   return (
     <section
       ref={sectionRef}
       aria-label="Penutup dan Epilog XII E IPS"
-      className="relative h-screen w-full overflow-hidden flex items-center justify-center select-none"
+      style={{ visibility: 'hidden', opacity: 0, pointerEvents: 'none' }}
+      className="absolute inset-0 w-full h-full overflow-hidden flex items-center justify-center select-none will-change-[opacity]"
     >
-      {/* Phase 1: Poetic Epilogue & Credits (Clean — zero room counter explanation) */}
+      {/* Phase 1: Pure Floating Poetic Epilogue in Deep Space */}
       <div
-        ref={epilogueRef}
+        ref={epilogueRefCallback => {
+          epilogueWrapRef.current = epilogueRefCallback;
+        }}
         className="relative z-10 max-w-3xl mx-auto px-6 text-center flex flex-col items-center gap-4"
       >
         {lines.map((line, i) => (
           <p
             key={i}
             data-epilogue-line
-            className="font-serif italic text-xl sm:text-2xl md:text-3xl text-[#F4EFEA]/92 leading-relaxed will-change-transform"
+            className="type-poetic italic text-[#F4EFEA]/92 will-change-[transform,opacity]"
+            style={{ fontSize: 'clamp(1.2rem, 1rem + 1.05vw, 1.95rem)' }}
           >
             {line}
           </p>
@@ -113,38 +129,49 @@ export default function Room6Closing({ closing, onReplay }) {
 
         <div data-epilogue-line className="pavilion-hairline w-40 sm:w-56 my-3" />
 
-        <div data-epilogue-line className="flex flex-col items-center gap-1.5 will-change-transform">
-          <p className="font-display text-xs sm:text-sm tracking-[0.38em] text-[#D6B98C] uppercase">
+        <div data-epilogue-line className="flex flex-col items-center gap-1.5 will-change-[transform,opacity]">
+          <p className="type-monument text-xs sm:text-sm tracking-[0.38em] text-[#D6B98C] uppercase">
             {closing?.credits || 'XII E IPS — CLASS OF 2027'}
           </p>
-          <p className="font-serif italic text-sm sm:text-base text-[#D6B98C]/80">
+          <p className="type-poetic italic text-base sm:text-lg text-[#D6B98C]/80">
             “{closing?.closingQuote || 'Every ending is a quiet beginning'}”
           </p>
         </div>
       </div>
 
       {/* Phase 2: Closing Multi-Layered Opera Velvet Curtains */}
-      <TheatricalCurtains
-        leftMainRef={leftMainRef}
-        rightMainRef={rightMainRef}
-        leftInnerRef={leftInnerRef}
-        rightInnerRef={rightInnerRef}
-        zIndexClass="z-20"
-      />
+      <div
+        ref={curtainWrapRef}
+        style={{ visibility: 'hidden' }}
+        className="absolute inset-0 z-20 pointer-events-none"
+      >
+        <TheatricalCurtains
+          leftMainRef={leftMainRef}
+          rightMainRef={rightMainRef}
+          leftInnerRef={leftInnerRef}
+          rightInnerRef={rightInnerRef}
+          zIndexClass="z-20"
+        />
+      </div>
 
-      {/* Phase 3: Borderless Minimalist Replay Prompt (Mirrors "SCROLL TO ENTER" — Zero Box/Table) */}
+      {/* Phase 3: Borderless Minimalist Replay Prompt (Mirrors "SCROLL TO ENTER") */}
       <div
         ref={replayPromptRef}
-        className="absolute bottom-7 left-1/2 -translate-x-1/2 z-30 opacity-0 will-change-transform"
+        style={{
+          opacity: 0,
+          pointerEvents: 'none',
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+        }}
+        className="absolute bottom-7 left-1/2 z-30 will-change-[transform,opacity]"
       >
         <button
           type="button"
           onClick={onReplay}
           data-testid="replay-from-start"
-          className="group min-h-[48px] px-6 py-2 flex flex-col items-center gap-2.5 bg-transparent border-0 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#D6B98C] focus-visible:outline-offset-4 rounded-sm"
+          className="ghost-action min-h-[48px] px-6 py-2 flex-col gap-2.5 cursor-pointer"
         >
-          <span className="scroll-thread-line w-[1px] h-8 bg-gradient-to-t from-[#D6B98C] to-transparent origin-bottom transition-transform duration-300 group-hover:-translate-y-1" />
-          <span className="text-[10px] tracking-[0.44em] uppercase text-[#D6B98C]/90 group-hover:text-[#F4EFEA] transition-colors duration-300 whitespace-nowrap">
+          <span className="scroll-thread-line w-[1px] h-8 bg-gradient-to-t from-[#D6B98C] to-transparent origin-bottom" />
+          <span className="text-[0.63rem] tracking-[0.46em] uppercase text-[#D6B98C]/90 whitespace-nowrap">
             PUTAR ULANG DARI AWAL
           </span>
         </button>

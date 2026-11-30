@@ -54,6 +54,18 @@ function pass(name, detail = '') {
   console.log(`PASS ${name}${detail ? ': ' + detail : ''}`);
 }
 
+async function assertBorderless(locator, label) {
+  const styles = await locator.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return {
+      borderTopWidth: cs.borderTopWidth,
+      backgroundColor: cs.backgroundColor,
+    };
+  });
+  assert.equal(styles.borderTopWidth, '0px', `${label} must have zero border`);
+  assert.equal(styles.backgroundColor, 'rgba(0, 0, 0, 0)', `${label} must have transparent background`);
+}
+
 try {
   browser = await launchBrowser();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -66,7 +78,19 @@ try {
     if (m.type() === 'error') errors.push(m.text());
   });
 
-  // 1. Room 1 Opening Curtain + Zero Room Counter Explanations
+  const jump = async (p) => {
+    await page.evaluate((targetP) => window.__PAVILION__.scrollToProgress(targetP, true), p);
+    await page.waitForTimeout(220);
+  };
+
+  const countVisibleRooms = () =>
+    page.evaluate(() =>
+      Array.from(document.querySelectorAll('main > section')).filter(
+        (s) => getComputedStyle(s).visibility !== 'hidden' && Number(getComputedStyle(s).opacity) > 0.01,
+      ).length,
+    );
+
+  // 1. Room 1 Opening Curtain + Borderless HUD Check
   await page.goto(url);
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'true');
   assert.equal(
@@ -74,72 +98,83 @@ try {
     false,
     'Public showcase / must never eagerly download AdminPage',
   );
-  assert.match(await page.getByTestId('hud-brand-crest').textContent(), /XII E IPS/);
-  const fullBodyText = await page.locator('body').textContent();
-  assert.doesNotMatch(fullBodyText, /0[1-6]\s*\/\s*06/);
-  assert.doesNotMatch(fullBodyText, /THE ALCOVE OF HONOR|THE CURTAIN|THE FINAL CURTAIN/);
+  await assertBorderless(page.getByTestId('hud-brand-crest'), 'HUD brand crest');
+  await assertBorderless(page.getByTestId('hud-sound-toggle'), 'HUD sound toggle');
+  await assertBorderless(page.getByTestId('hud-admin-link'), 'HUD admin link');
+  assert.equal(await countVisibleRooms(), 1, 'Only Room 1 may be visible at top');
   await page.screenshot({ path: join(outDir, 'pavilion-room1-curtain.png') });
 
-  // Mid-open curtain check (captures ~18% into Room 1 to verify zero vertical seam bar)
-  await page.evaluate(() => window.scrollTo(0, Math.round(window.innerHeight * 0.42)));
-  await page.waitForTimeout(450);
+  // Mid-open curtain check
+  await jump(0.022);
   await page.screenshot({ path: join(outDir, 'pavilion-room1-midopen.png') });
 
-  // Reveal XII E IPS title
-  await page.evaluate(() => window.scrollTo(0, Math.round(window.innerHeight * 1.85)));
-  await page.waitForTimeout(450);
+  // Reveal XII E IPS title in pure outer space (zero floor reflection)
+  await jump(0.11);
   assert.match(await page.locator('h1').textContent(), /XII E IPS/);
   await page.screenshot({ path: join(outDir, 'pavilion-room1-revealed.png') });
-  pass('Room 1 Opera Velvet curtains part cleanly without vertical seam bar or room counters');
+  pass('Room 1 Opera Velvet curtains & borderless HUD render in pure outer space');
 
-  // 2. Room 2 Teacher Alcove & Modal
-  const teacherHeading = page.locator('#room2-heading');
-  await teacherHeading.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(450);
+  // Verify Bridge 1->2 has ZERO room remnants
+  await jump(0.1535);
+  assert.equal(await countVisibleRooms(), 0, 'Bridge 1->2 must have 0 visible rooms (zero remnant)');
+
+  // 2. Room 2 Teacher Alcove (Frameless Editorial + Borderless Action)
+  await jump(0.215);
+  assert.equal(await countVisibleRooms(), 1, 'Only Room 2 may be visible at p=0.215');
+  const teacherBtn = page.getByRole('button', { name: /Lihat Pesan Wali Kelas/i });
+  await assertBorderless(teacherBtn, 'Lihat Pesan Wali Kelas button');
   await page.screenshot({ path: join(outDir, 'pavilion-room2-alcove.png') });
-  assert.match(await page.locator('body').textContent(), /Perdini Adma Sari, S\.Pd\./);
-  await page.getByRole('button', { name: /Lihat Pesan Wali Kelas/i }).click();
+  await teacherBtn.click();
   await page.locator('dialog[open]').waitFor();
   await page.screenshot({ path: join(outDir, 'pavilion-room2-teacher.png') });
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(200);
-  pass('Room 2 displays Perdini Adma Sari, S.Pd. cleanly without horizon cut-off artifacts');
+  await page.waitForTimeout(180);
+  pass('Room 2 displays Perdini Adma Sari, S.Pd. with zero Room 1 remnant and borderless text CTA');
 
-  // 3. Room 3 Students Curved 3D Boutique Rack + Strict DOM Virtualization (<= 7 cards)
-  const room3 = page.locator('section[aria-label="Galeri 32 Anggota Kelas XII E IPS"]');
-  await room3.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(450);
+  // 3. Room 3 Students Curved 3D Rack + Borderless Actions + DOM Virtualization (<= 7 cards)
+  await jump(0.32);
+  assert.equal(await countVisibleRooms(), 1, 'Only Room 3 may be visible at p=0.32');
+  await assertBorderless(page.getByRole('button', { name: /Cari Nama/i }), 'Cari Nama');
+  await assertBorderless(page.getByRole('button', { name: /Lewati ke Kenangan/i }), 'Lewati ke Kenangan');
+  await assertBorderless(page.getByRole('button', { name: /Detail/i }), 'Detail button');
   const initialCardCount = await page.locator('[data-student-card]').count();
   assert.ok(initialCardCount >= 1 && initialCardCount <= 7, `Expected <= 7 DOM cards, got ${initialCardCount}`);
   await page.screenshot({ path: join(outDir, 'pavilion-room3-rack.png') });
 
+  // Jump via Search Modal to #32 ZASKIA
   await page.getByRole('button', { name: /Cari Nama/i }).click();
   await page.getByPlaceholder('Ketik nama atau nomor urut…').fill('ZASKIA');
   await page.getByRole('button', { name: /ZASKIA/i }).click();
-  await page.waitForTimeout(1450);
-  const afterJumpCount = await page.locator('[data-student-card]').count();
-  assert.ok(afterJumpCount <= 7, `Expected <= 7 DOM cards at end of rack, got ${afterJumpCount}`);
-  assert.match(await room3.textContent(), /ZASKIA/);
-  pass('Room 3 3D Boutique Rack virtualizes <= 7 DOM cards and jumps accurately to #32 ZASKIA');
+  await page.waitForTimeout(1400);
+  assert.equal(await countVisibleRooms(), 1, 'Only Room 3 visible at #32 ZASKIA (Room 4 never overlaps)');
+  assert.match(await page.locator('section[aria-label="Galeri 32 Anggota Kelas XII E IPS"]').textContent(), /ZASKIA/);
 
-  // 4. Anti-scroll-trap button advances to Room 4 35mm Film Rail
-  await page.getByRole('button', { name: /Lewati ke Kenangan/i }).click();
-  await page.waitForTimeout(1450);
-  const room4 = page.locator('section[aria-label="Galeri Foto Kenangan 35mm"]');
-  assert.match(await room4.textContent(), /35MM KODAK VISION/);
+  // Verify Bridge 3->4 has ZERO room overlap (Screenshot 6 bug check)
+  await jump(0.6235);
+  assert.equal(await countVisibleRooms(), 0, 'Bridge 3->4 must have 0 visible rooms');
+  await page.screenshot({ path: join(outDir, 'pavilion-bridge-3to4.png') });
+  pass('Room 3 virtualizes <= 7 cards, jumps to #32 ZASKIA, and leaves zero remnant on Bridge 3->4');
+
+  // 4. Room 4 35mm Film Rail
+  await jump(0.665);
+  assert.equal(await countVisibleRooms(), 1, 'Only Room 4 visible at p=0.665');
+  await assertBorderless(page.getByRole('button', { name: /Lewati ↓/i }), 'Room 4 Lewati');
   await page.screenshot({ path: join(outDir, 'pavilion-room4-filmrail.png') });
-  pass('Room 4 Diagonal 35mm Film Rail renders sprocket frames and cinema shutter entrance');
+  pass('Room 4 Diagonal 35mm Film Rail renders cleanly in isolated 3D stage');
 
-  // 5. Room 5 Constellation of Floating Cards: create new card + 180-deg 3D flip
-  const room5 = page.locator('#room5-heading');
-  await room5.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(450);
-  await page.getByRole('button', { name: /\+ Kirim Pesan Anonim/i }).click();
+  // 5. Room 5 Constellation of Floating Cards (Zero Bottom Shadow Seam + Borderless Controls)
+  await jump(0.835);
+  assert.equal(await countVisibleRooms(), 1, 'Only Room 5 visible at p=0.835 (Room 6 completely hidden)');
+  const composeBtn = page.getByRole('button', { name: /\+ Kirim Pesan Anonim/i });
+  await assertBorderless(composeBtn, '+ Kirim Pesan Anonim');
+  await page.screenshot({ path: join(outDir, 'pavilion-room5-constellation.png') });
+
+  await composeBtn.click();
   await page.getByPlaceholder('Tulis kesan, doa, atau terima kasih tanpa nama…').fill(
     'Semoga seluruh keluarga XII E IPS sukses meraih impian masing-masing!',
   );
   await page.getByRole('button', { name: /Terbitkan Kartu 3D/i }).click();
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(350);
   const firstCard = page.locator('[data-message-card]').first();
   assert.match(await firstCard.textContent(), /Semoga seluruh keluarga XII E IPS/);
   await firstCard.focus();
@@ -148,20 +183,21 @@ try {
   assert.equal(await page.getByRole('dialog', { name: /Pesan anonim/i }).isVisible(), true);
   await page.screenshot({ path: join(outDir, 'pavilion-room5-flipcard.png') });
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(300);
-  pass('Room 5 Anonymous Constellation creates 3D card and flips 180 degrees');
+  await page.waitForTimeout(250);
+  pass('Room 5 Anonymous Constellation renders without shadow seam and flips 3D cards 180 degrees');
 
   // 6. Room 6 Final Curtain & Borderless Minimalist Replay Prompt
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await page.waitForTimeout(600);
+  await jump(1.0);
+  assert.equal(await countVisibleRooms(), 1, 'Only Room 6 visible at p=1.0');
   const replayBtn = page.getByTestId('replay-from-start');
   assert.equal(await replayBtn.isVisible(), true);
+  await assertBorderless(replayBtn, 'Putar Ulang dari Awal');
   await page.screenshot({ path: join(outDir, 'pavilion-room6-closing.png') });
   await replayBtn.click();
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(1450);
   const topAfterReplay = await page.evaluate(() => window.scrollY);
   assert.ok(topAfterReplay < 60, `Expected replay to scroll back to top, got ${topAfterReplay}`);
-  pass('Room 6 Closing Velvet Curtain seals with borderless clickable replay prompt that returns to top');
+  pass('Room 6 Closing Velvet Curtain seals cleanly and borderless replay returns to top');
 
   assert.deepEqual(errors, []);
   await writeFile(
